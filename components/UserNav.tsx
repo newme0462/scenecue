@@ -59,8 +59,29 @@ export default function UserNav() {
         )}
         <span className="truncate max-w-[64px] xs:max-w-[80px] sm:max-w-[110px]">{displayName}</span>
         {wallet && (
-          <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent">
-            {wallet.totalBalance} cr
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent/25 px-2 py-0.5 text-[10px] font-bold text-accent"
+            title={`Available balance: ${wallet.totalBalance} SceneCue ${wallet.totalBalance === 1 ? "Credit" : "Credits"}`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v10" />
+              <path d="M9.5 10.5c0-.9 1.1-1.4 2.5-1.4s2.5.5 2.5 1.4-1.1 1.4-2.5 1.4-2.5.5-2.5 1.4 1.1 1.4 2.5 1.4 2.5-.5 2.5-1.4" />
+            </svg>
+            <span>
+              {wallet.totalBalance} <span className="hidden sm:inline">{wallet.totalBalance === 1 ? "Credit" : "Credits"}</span>
+            </span>
           </span>
         )}
         {hasActiveProAccess && (

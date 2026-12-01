@@ -26,6 +26,98 @@ interface CreatorDashboardProps {
   recommendedPrompts?: Prompt[];
 }
 
+function formatLongDate(value?: string | null): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function SidebarIcon({ id }: { id: DashboardTab | "library-link" }) {
+  const cls = "h-4 w-4 shrink-0";
+  switch (id) {
+    case "overview":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="7" height="9" rx="1" />
+          <rect x="14" y="3" width="7" height="5" rx="1" />
+          <rect x="14" y="12" width="7" height="9" rx="1" />
+          <rect x="3" y="16" width="7" height="5" rx="1" />
+        </svg>
+      );
+    case "library":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="23 7 16 12 23 17 23 7" />
+          <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+        </svg>
+      );
+    case "favorites":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+        </svg>
+      );
+    case "credits":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v10" />
+          <path d="M9.5 10.5c0-.9 1.1-1.4 2.5-1.4s2.5.5 2.5 1.4-1.1 1.4-2.5 1.4-2.5.5-2.5 1.4 1.1 1.4 2.5 1.4 2.5-.5 2.5-1.4" />
+        </svg>
+      );
+    case "membership":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 3h12l4 6-10 13L2 9Z" />
+          <path d="M2 9h20" />
+        </svg>
+      );
+    case "transactions":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+    default:
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      );
+  }
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const normalized = (status || "paid").toLowerCase();
+  const styles =
+    normalized === "paid" || normalized === "success" || normalized === "active"
+      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+      : normalized === "pending"
+      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+      : "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/20";
+
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${styles}`}>
+      {status}
+    </span>
+  );
+}
+
 export function CreatorDashboard({
   defaultTab = "overview",
   recommendedPrompts = [],
@@ -71,7 +163,6 @@ export function CreatorDashboard({
   const [subActionLoading, setSubActionLoading] = useState(false);
   const [verifyingSub, setVerifyingSub] = useState(false);
 
-  // Sync tab from query string (?tab=...)
   useEffect(() => {
     const tabParam = searchParams.get("tab");
     if (
@@ -91,7 +182,6 @@ export function CreatorDashboard({
     }
   }, [searchParams]);
 
-  // Verify subscription callback if returning from Paystack
   useEffect(() => {
     const subPayment = searchParams.get("sub_payment");
     const reference = searchParams.get("reference") || searchParams.get("trxref");
@@ -214,7 +304,6 @@ export function CreatorDashboard({
     }
   };
 
-  // Derived Library Data
   const libCategories = useMemo(
     () => ["All", ...Array.from(new Set(purchases.map((p) => p.category))).filter(Boolean)],
     [purchases]
@@ -235,7 +324,6 @@ export function CreatorDashboard({
     return list;
   }, [purchases, libSearch, libCategory, libSort]);
 
-  // Derived Favorites Data
   const favCategories = useMemo(
     () => ["All", ...Array.from(new Set(savedPrompts.map((p) => p.category))).filter(Boolean)],
     [savedPrompts]
@@ -252,7 +340,6 @@ export function CreatorDashboard({
     });
   }, [savedPrompts, favSearch, favCategory]);
 
-  // Derived Transactions Data
   const txTypes = useMemo(
     () => ["All", ...Array.from(new Set(transactions.map((t) => t.type)))],
     [transactions]
@@ -337,6 +424,13 @@ export function CreatorDashboard({
   ];
 
   const proPlan = membershipPlans.find((p) => p.id === "pro_monthly");
+  const monthlyAllowance = subscription?.monthlyCredits || proPlan?.monthly_credits || 75;
+  const monthlyRemaining = wallet?.subscriptionBalance ?? 0;
+  const monthlyUsed = Math.max(0, monthlyAllowance - monthlyRemaining);
+  const monthlyRemainingPct = hasActiveProAccess
+    ? Math.min(100, Math.max(0, Math.round((monthlyRemaining / Math.max(1, monthlyAllowance)) * 100)))
+    : 0;
+  const expirationDate = wallet?.nextSubscriptionExpiry || subscription?.currentPeriodEnd || null;
 
   return (
     <main className="mx-auto max-w-6xl px-4 sm:px-5 py-6 sm:py-10">
@@ -363,7 +457,7 @@ export function CreatorDashboard({
               </div>
             </div>
 
-            {/* Navigation */}
+            {/* Navigation with minimal consistent icons */}
             <nav className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
               {navItems.map((item) => {
                 const active = activeTab === item.id;
@@ -372,13 +466,16 @@ export function CreatorDashboard({
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer ${
+                    className={`flex items-center justify-between gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer ${
                       active
                         ? "bg-accent text-white font-semibold shadow-xs"
                         : "text-mute hover:bg-subtle hover:text-ink"
                     }`}
                   >
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-2.5">
+                      <SidebarIcon id={item.id} />
+                      <span>{item.label}</span>
+                    </span>
                     {item.badge !== undefined && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -400,7 +497,10 @@ export function CreatorDashboard({
                 href="/#browse"
                 className="flex items-center justify-between rounded-xl border border-line bg-subtle/50 px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-accent hover:text-accent transition"
               >
-                <span>← Prompt Library</span>
+                <span className="flex items-center gap-2">
+                  <SidebarIcon id="library-link" />
+                  <span>Prompt Library</span>
+                </span>
                 <span>↗</span>
               </Link>
             </div>
@@ -446,46 +546,66 @@ export function CreatorDashboard({
 
               {/* Real Account Metrics Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs">
+                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs space-y-1.5">
                   <p className="text-xs text-mute">Available Credits</p>
-                  <p className="mt-1 font-serif text-2xl font-bold text-ink">
+                  <p className="font-serif text-2xl font-bold text-ink">
                     {wallet?.totalBalance ?? 0}
                   </p>
-                  <p className="mt-1 text-[11px] text-mute">
-                    Purchased: {wallet?.purchasedBalance ?? 0} • Sub: {wallet?.subscriptionBalance ?? 0}
-                  </p>
+                  <div className="text-[11px] text-mute space-y-0.5">
+                    <p>Purchased (Never Expire): <strong className="text-ink">{wallet?.purchasedBalance ?? 0}</strong></p>
+                    <p>Monthly Credits: <strong className="text-ink">{wallet?.subscriptionBalance ?? 0}</strong></p>
+                  </div>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs">
+                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs space-y-1.5">
                   <p className="text-xs text-mute">Membership Plan</p>
-                  <p className="mt-1 font-serif text-xl font-bold text-ink">
+                  <p className="font-serif text-xl font-bold text-ink">
                     {hasActiveProAccess ? "SceneCue Pro" : "Explorer (Free)"}
                   </p>
-                  <p className="mt-1 text-[11px] text-mute">
+                  <p className="text-[11px] text-mute">
                     {subscription?.currentPeriodEnd && hasActiveProAccess
-                      ? `${subscription.cancelAtPeriodEnd ? "Ends" : "Renews"} ${new Date(
+                      ? `${subscription.cancelAtPeriodEnd ? "Ends" : "Renews"} ${formatLongDate(
                           subscription.currentPeriodEnd
-                        ).toLocaleDateString()}`
+                        )}`
                       : "Pay-as-you-go access"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs">
+                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs space-y-1.5">
                   <p className="text-xs text-mute">Owned Prompts</p>
-                  <p className="mt-1 font-serif text-2xl font-bold text-ink">
+                  <p className="font-serif text-2xl font-bold text-ink">
                     {purchases.length}
                   </p>
-                  <p className="mt-1 text-[11px] text-mute">Permanent library access</p>
+                  <p className="text-[11px] text-mute">Permanent library access</p>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs">
+                <div className="rounded-2xl border border-line bg-card p-4 shadow-2xs space-y-1.5">
                   <p className="text-xs text-mute">Saved Favourites</p>
-                  <p className="mt-1 font-serif text-2xl font-bold text-ink">
+                  <p className="font-serif text-2xl font-bold text-ink">
                     {savedPrompts.length}
                   </p>
-                  <p className="mt-1 text-[11px] text-mute">Bookmarked scenes</p>
+                  <p className="text-[11px] text-mute">Bookmarked scenes</p>
                 </div>
               </div>
+
+              {/* Subtle Monthly Credit Usage Progress Bar (when Pro active) */}
+              {hasActiveProAccess && (
+                <div className="rounded-2xl border border-line bg-card p-4 sm:p-5 shadow-2xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-ink">Monthly Credits Allowance</span>
+                    <span className="text-mute">
+                      <strong className="text-ink">{monthlyRemaining}</strong> of {monthlyAllowance} remaining ({monthlyUsed} used)
+                      {expirationDate ? ` • Expires ${formatLongDate(expirationDate)}` : ""}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
+                    <div
+                      className="h-full rounded-full bg-accent transition-all duration-300"
+                      style={{ width: `${monthlyRemainingPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Recently Unlocked & Recent Transactions */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -508,16 +628,42 @@ export function CreatorDashboard({
                     <div className="mt-3 divide-y divide-line/60">
                       {purchases.slice(0, 4).map((p) => (
                         <div key={p.promptId || p.slug} className="py-3 flex items-center justify-between gap-3">
-                          <div className="min-w-0">
+                          <div className="flex items-center gap-3 min-w-0">
                             <Link
                               href={`/prompts/${p.slug}`}
-                              className="text-xs font-semibold text-ink hover:text-accent truncate block"
+                              className="h-10 w-14 rounded-lg overflow-hidden border border-line bg-black/20 shrink-0 block"
                             >
-                              {p.title}
+                              {p.thumbnailUrl ? (
+                                <img
+                                  src={p.thumbnailUrl}
+                                  alt={p.title}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : p.previewVideoUrl ? (
+                                <video
+                                  src={p.previewVideoUrl}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-[10px] text-mute">
+                                  Scene
+                                </div>
+                              )}
                             </Link>
-                            <p className="text-[11px] text-mute">
-                              {p.modelName} • {new Date(p.paidAt).toLocaleDateString()}
-                            </p>
+                            <div className="min-w-0">
+                              <Link
+                                href={`/prompts/${p.slug}`}
+                                className="text-xs font-semibold text-ink hover:text-accent truncate block"
+                              >
+                                {p.title}
+                              </Link>
+                              <p className="text-[11px] text-mute truncate">
+                                {p.modelName} • {formatLongDate(p.paidAt)}
+                              </p>
+                            </div>
                           </div>
                           <button
                             type="button"
@@ -554,12 +700,15 @@ export function CreatorDashboard({
                           <div className="min-w-0">
                             <p className="font-semibold text-ink truncate">{t.description}</p>
                             <p className="text-[11px] text-mute">
-                              {t.type} • {new Date(t.date).toLocaleDateString()}
+                              {t.type} • {formatLongDate(t.date)}
                             </p>
                           </div>
-                          <span className="shrink-0 font-semibold text-ink">
-                            {t.amountKobo > 0 ? naira(t.amountKobo) : `${t.credits || 0} cr`}
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <StatusBadge status={t.status} />
+                            <span className="font-semibold text-ink">
+                              {t.amountKobo > 0 ? naira(t.amountKobo) : `${t.credits || 0} Credits`}
+                            </span>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -591,13 +740,11 @@ export function CreatorDashboard({
           {/* MY LIBRARY */}
           {activeTab === "library" && (
             <div className="space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-serif text-2xl font-semibold text-ink">My Prompt Library</h2>
-                  <p className="text-xs text-mute">
-                    Permanent access to every prompt unlocked via purchase, credits, collections, or promo codes.
-                  </p>
-                </div>
+              <div>
+                <h2 className="font-serif text-2xl font-semibold text-ink">My Prompt Library</h2>
+                <p className="text-xs text-mute">
+                  Permanent access to every prompt unlocked via purchase, credits, or promo codes.
+                </p>
               </div>
 
               {purchases.length > 0 && (
@@ -684,7 +831,7 @@ export function CreatorDashboard({
                         <h3 className="mt-2 font-serif text-lg font-semibold text-ink">{item.title}</h3>
                         <p className="mt-1 text-[11px] text-mute">
                           Model: <strong className="text-ink">{item.modelName}</strong> • Unlocked{" "}
-                          {new Date(item.paidAt).toLocaleDateString()}
+                          {formatLongDate(item.paidAt)}
                         </p>
                         {item.promptContent && (
                           <pre className="mt-3 max-h-24 overflow-y-auto whitespace-pre-wrap rounded-xl border border-line bg-subtle/50 p-3 font-mono text-[11px] text-ink select-all">
@@ -805,23 +952,41 @@ export function CreatorDashboard({
                   </p>
                 </div>
                 <div className="rounded-2xl border border-line bg-card p-5">
-                  <p className="text-xs text-mute">Subscription Credits</p>
+                  <p className="text-xs text-mute">Monthly Credits</p>
                   <p className="mt-1 font-serif text-2xl font-bold text-ink">
                     {wallet?.subscriptionBalance ?? 0}
                   </p>
                   <p className="mt-1 text-[11px] text-mute">
-                    {wallet?.nextSubscriptionExpiry
-                      ? `Expires ${new Date(wallet.nextSubscriptionExpiry).toLocaleDateString()}`
-                      : "Spent first when unlocking"}
+                    {expirationDate
+                      ? `Expires ${formatLongDate(expirationDate)}`
+                      : "Spent first before purchased credits"}
                   </p>
                 </div>
               </div>
+
+              {hasActiveProAccess && (
+                <div className="rounded-2xl border border-line bg-card p-4 sm:p-5 shadow-2xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-ink">Monthly Credits Usage</span>
+                    <span className="text-mute">
+                      <strong className="text-ink">{monthlyRemaining}</strong> / {monthlyAllowance} remaining
+                      {expirationDate ? ` • Expires ${formatLongDate(expirationDate)}` : ""}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
+                    <div
+                      className="h-full rounded-full bg-accent transition-all duration-300"
+                      style={{ width: `${monthlyRemainingPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
               <CreditPurchaseWidget returnPath="/account?tab=credits" />
 
               <div className="rounded-2xl border border-line bg-card p-5 shadow-2xs">
                 <h3 className="font-serif text-lg font-semibold text-ink pb-3 border-b border-line/60">
-                  Credit Ledger & History
+                  Credit Ledger &amp; History
                 </h3>
                 {creditLedger.length === 0 ? (
                   <p className="py-8 text-center text-xs text-mute">
@@ -843,17 +1008,19 @@ export function CreatorDashboard({
                         {creditLedger.map((entry) => (
                           <tr key={entry.id}>
                             <td className="py-3 text-mute">
-                              {new Date(entry.createdAt).toLocaleDateString()}
+                              {formatLongDate(entry.createdAt)}
                             </td>
                             <td className="py-3">
                               <p className="font-medium text-ink">
-                                {entry.promptTitle || entry.collectionName || entry.reason || entry.entryType}
+                                {entry.promptTitle || entry.reason || entry.entryType}
                               </p>
                               {entry.reference && (
                                 <p className="text-[10px] font-mono text-mute">{entry.reference}</p>
                               )}
                             </td>
-                            <td className="capitalize text-mute">{entry.source}</td>
+                            <td className="capitalize text-mute">
+                              {entry.source === "subscription" ? "Monthly Credits" : entry.source}
+                            </td>
                             <td
                               className={`font-mono font-bold ${
                                 entry.amount >= 0
@@ -901,7 +1068,7 @@ export function CreatorDashboard({
                             {" "}
                             • {subscription.cancelAtPeriodEnd ? "Access until" : "Next renewal"}{" "}
                             <strong>
-                              {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                              {formatLongDate(subscription.currentPeriodEnd)}
                             </strong>
                           </>
                         )}
@@ -950,16 +1117,16 @@ export function CreatorDashboard({
                     >
                       {subActionLoading
                         ? "Connecting..."
-                        : `Upgrade to Pro — ${naira(proPlan?.price_kobo || 499900)}/mo`}
+                        : `Upgrade to Pro — ${naira(proPlan?.price_kobo || 499900)}/month`}
                     </button>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div className="rounded-xl border border-line bg-subtle/40 p-4 space-y-2">
-                    <p className="font-semibold text-ink">SceneCue Explorer (₦0)</p>
+                    <p className="font-semibold text-ink">SceneCue Explorer (Free)</p>
                     <p className="text-mute">
-                      Free prompts, video previews, favourites, Where to Use directory, individual prompt & credit purchases.
+                      Free prompts, video previews, favourites, Where to Use directory, individual prompt &amp; credit purchases.
                     </p>
                   </div>
                   <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 space-y-2">
@@ -981,10 +1148,10 @@ export function CreatorDashboard({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line/60 pb-4">
                 <div>
                   <h2 className="font-serif text-xl font-semibold text-ink">
-                    Payment & Transaction History
+                    Payment &amp; Transaction History
                   </h2>
                   <p className="text-xs text-mute">
-                    All prompt purchases, credit top-ups, collections, and subscription renewals.
+                    All prompt purchases, credit top-ups, and subscription renewals.
                   </p>
                 </div>
                 <select
@@ -1021,19 +1188,17 @@ export function CreatorDashboard({
                         {paginatedTransactions.map((tx) => (
                           <tr key={tx.id}>
                             <td className="py-3 text-mute">
-                              {new Date(tx.date).toLocaleDateString()}
+                              {formatLongDate(tx.date)}
                             </td>
                             <td className="font-medium text-ink">{tx.type}</td>
                             <td className="text-mute">{tx.description}</td>
                             <td className="font-semibold text-ink">
                               {tx.amountKobo > 0 ? naira(tx.amountKobo) : "—"}
-                              {tx.credits ? ` (${tx.credits} cr)` : ""}
+                              {tx.credits ? ` (${tx.credits} Credits)` : ""}
                             </td>
                             <td className="font-mono text-[11px] text-mute">{tx.reference}</td>
                             <td>
-                              <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 uppercase">
-                                {tx.status}
-                              </span>
+                              <StatusBadge status={tx.status} />
                             </td>
                           </tr>
                         ))}
