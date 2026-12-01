@@ -1,0 +1,13 @@
+node_modules
+.next
+.env
+.env.local
+.env.*.local
+
+.vercel
+.env*
+backups/
+dola-ai/
+scratch/
+supabase/.temp/
+*.log

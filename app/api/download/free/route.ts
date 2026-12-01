@@ -1,0 +1,106 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getPromptBySlug, getPromptContent } from "@/lib/data";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const slug = searchParams.get("slug");
+    const format = searchParams.get("format");
+
+    if (!slug) {
+      return new NextResponse("Prompt slug is required", { status: 400 });
+    }
+
+    const prompt = await getPromptBySlug(slug);
+
+    if (!prompt) {
+      return new NextResponse("Prompt not found", { status: 404 });
+    }
+
+    if (!prompt.is_free) {
+      return new NextResponse("Forbidden: This prompt requires a purchase.", { status: 403 });
+    }
+
+    const content = await getPromptContent(prompt.id || prompt.slug, true);
+
+    if (!content) {
+      return new NextResponse("Prompt content not found", { status: 404 });
+    }
+
+    const modelName = prompt.model_name || "Seedance 2.5";
+    const safeTitle =
+      prompt.title
+        .replace(/[<>:"/\\|?*]+/g, "")
+        .trim()
+        .replace(/\s+/g, "_") || prompt.slug;
+
+    // Properly formatted text file deliverable with title, model, and generation notes
+    const fileBody = `================================================================================
+SCENECUE — AI ANIMATION & CINEMATIC PROMPT
+================================================================================
+Title: ${prompt.title}
+Animation Category: ${prompt.category}
+AI Model: ${modelName}
+Tags: ${(prompt.tags || []).join(", ")}
+Source: SceneCue (A Product of DicksonGrafiks Academy)
+Date: ${new Date().toISOString().split("T")[0]}
+================================================================================
+
+FULL PROMPT DIRECTIVES:
+--------------------------------------------------------------------------------
+${content}
+--------------------------------------------------------------------------------
+
+GENERATION NOTES:
+- Calibrated Engine: Copy directly into ${modelName}.
+- Camera & Framing: Calibrated for high-fidelity animation motion and character continuity.
+- License: Personal and commercial creative animation usage.
+================================================================================
+`;
+
+    if (format === "json") {
+      return NextResponse.json({
+        success: true,
+        promptTitle: prompt.title,
+        category: prompt.category,
+        modelName,
+        promptContent: content,
+        fileBody,
+        filename: `${safeTitle}.txt`,
+      });
+    }
+
+    // Safely increment downloads_count if the column exists in Supabase
+    if (prompt.id) {
+      const adminClient = createAdminClient();
+      if (adminClient) {
+        try {
+          const { data: p } = await adminClient
+            .from("prompts")
+            .select("downloads_count")
+            .eq("id", prompt.id)
+            .maybeSingle();
+          if (p && typeof p.downloads_count === "number") {
+            await adminClient
+              .from("prompts")
+              .update({ downloads_count: p.downloads_count + 1 })
+              .eq("id", prompt.id);
+          }
+        } catch (_) {}
+      }
+    }
+
+    return new NextResponse(fileBody, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${safeTitle}.txt"`,
+        "Cache-Control": "private, no-cache, no-store, must-revalidate",
+      },
+    });
+  } catch (err: any) {
+    console.error("Free download error:", err);
+    return new NextResponse("Failed to download prompt", { status: 500 });
+  }
+}

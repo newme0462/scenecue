@@ -1,0 +1,26 @@
+{
+  "name": "SceneCue — AI Video Prompt Library",
+  "short_name": "SceneCue",
+  "description": "Watch the scene. Get the prompt. Made in Africa. Created for the world.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#181716",
+  "theme_color": "#181716",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
