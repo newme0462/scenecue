@@ -31,19 +31,30 @@ export function getValidatedPaystackSecret(): { ok: true; secret: string; mode: 
   };
 }
 
-export function verifyPaystackSignature(rawBody: string, signature: string | null | undefined, secret: string): boolean {
-  if (!rawBody || !signature || !secret) return false;
-  try {
-    const expectedSignature = crypto.createHmac("sha512", secret).update(rawBody).digest("hex");
-    const sigBuf = Buffer.from(signature.trim(), "hex");
-    const expBuf = Buffer.from(expectedSignature, "hex");
-    if (sigBuf.length === 0 || expBuf.length === 0 || sigBuf.length !== expBuf.length) {
-      return false;
+export function verifyPaystackSignature(
+  rawBody: string,
+  signature: string | null | undefined,
+  secret: string,
+  extraSecrets: Array<string | undefined> = []
+): boolean {
+  if (!rawBody || !signature) return false;
+  const candidates = [secret, ...extraSecrets]
+    .map((s) => s?.trim())
+    .filter((s): s is string => Boolean(s));
+
+  for (const candidate of candidates) {
+    try {
+      const expectedSignature = crypto.createHmac("sha512", candidate).update(rawBody).digest("hex");
+      const sigBuf = Buffer.from(signature.trim(), "hex");
+      const expBuf = Buffer.from(expectedSignature, "hex");
+      if (sigBuf.length > 0 && sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
+        return true;
+      }
+    } catch {
+      // Try next candidate secret
     }
-    return crypto.timingSafeEqual(sigBuf, expBuf);
-  } catch {
-    return false;
   }
+  return false;
 }
 
 export async function paystackRequest<T = any>(

@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       return new NextResponse("Missing Paystack signature header", { status: 400 });
     }
 
-    if (!verifyPaystackSignature(rawBody, signature, paystack.secret)) {
+    if (!verifyPaystackSignature(rawBody, signature, paystack.secret, [process.env.PAYSTACK_WEBHOOK_SECRET])) {
       console.warn("Paystack webhook: invalid HMAC signature attempt detected.");
       return new NextResponse("Invalid signature", { status: 401 });
     }
