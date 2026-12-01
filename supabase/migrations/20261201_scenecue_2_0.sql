@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS public.membership_plans (
   price_kobo INTEGER NOT NULL DEFAULT 0 CHECK (price_kobo >= 0),
   monthly_credits INTEGER NOT NULL DEFAULT 0 CHECK (monthly_credits >= 0),
   paystack_plan_code TEXT,
+  paystack_plan_code_test TEXT,
   benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
   is_active BOOLEAN NOT NULL DEFAULT true,
   is_featured BOOLEAN NOT NULL DEFAULT false,

@@ -45,6 +45,11 @@ export async function POST(req: NextRequest) {
 
     const adminClient = createAdminClient();
     const data = event?.data || {};
+    if (data?.domain && data.domain !== paystack.mode) {
+      return new NextResponse(`Webhook ignored (mode mismatch: ${data.domain} vs ${paystack.mode})`, {
+        status: 200,
+      });
+    }
     const eventType = String(event?.event || "unknown");
     const reference = data?.reference || data?.subscription_code || data?.invoice_code || null;
     const eventKey = `${eventType}:${data?.id || reference || ""}:${data?.paid_at || data?.createdAt || ""}`;

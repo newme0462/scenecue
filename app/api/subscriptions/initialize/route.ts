@@ -54,7 +54,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Ensure a valid Paystack Plan exists in the active Paystack mode (test/live)
-    let paystackPlanCode = plan.paystack_plan_code?.trim() || "";
+    const planColumn = paystack.mode === "test" ? "paystack_plan_code_test" : "paystack_plan_code";
+    const expectedPlanName = plan.id === "pro_monthly" ? "SceneCue Pro Monthly" : plan.name;
+    const expectedInterval = plan.billing_interval === "annual" ? "annually" : "monthly";
+    let paystackPlanCode =
+      (paystack.mode === "test" ? plan.paystack_plan_code_test : plan.paystack_plan_code)?.trim() || "";
+
     if (paystackPlanCode) {
       const checkPlan = await paystackRequest(`/plan/${encodeURIComponent(paystackPlanCode)}`, {
         method: "GET",
@@ -66,15 +71,39 @@ export async function POST(req: NextRequest) {
     }
 
     if (!paystackPlanCode) {
+      const listPlansRes = await paystackRequest("/plan?perPage=50", {
+        method: "GET",
+        secret: paystack.secret,
+      });
+      if (listPlansRes.ok && Array.isArray(listPlansRes.data)) {
+        const existingPlan = listPlansRes.data.find(
+          (p: any) =>
+            Number(p.amount) === Number(plan.price_kobo) &&
+            String(p.interval).toLowerCase() === expectedInterval &&
+            String(p.name).trim().toLowerCase() === expectedPlanName.toLowerCase() &&
+            !p.is_deleted &&
+            !p.is_archived
+        );
+        if (existingPlan?.plan_code) {
+          paystackPlanCode = existingPlan.plan_code;
+          await admin
+            .from("membership_plans")
+            .update({ [planColumn]: paystackPlanCode, updated_at: new Date().toISOString() })
+            .eq("id", plan.id);
+        }
+      }
+    }
+
+    if (!paystackPlanCode) {
       const createPlanRes = await paystackRequest("/plan", {
         method: "POST",
         secret: paystack.secret,
         body: {
-          name: plan.name,
-          interval: plan.billing_interval === "annual" ? "annually" : "monthly",
+          name: expectedPlanName,
+          interval: expectedInterval,
           amount: plan.price_kobo,
           currency: "NGN",
-          description: `${plan.name} (${plan.monthly_credits} credits/month)`,
+          description: `${expectedPlanName} (${plan.monthly_credits} credits/month)`,
         },
       });
 
@@ -88,7 +117,7 @@ export async function POST(req: NextRequest) {
       paystackPlanCode = createPlanRes.data.plan_code;
       await admin
         .from("membership_plans")
-        .update({ paystack_plan_code: paystackPlanCode, updated_at: new Date().toISOString() })
+        .update({ [planColumn]: paystackPlanCode, updated_at: new Date().toISOString() })
         .eq("id", plan.id);
     }
 

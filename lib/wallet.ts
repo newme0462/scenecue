@@ -17,6 +17,7 @@ export interface MembershipPlan {
   price_kobo: number;
   monthly_credits: number;
   paystack_plan_code: string | null;
+  paystack_plan_code_test: string | null;
   benefits: string[];
   is_active: boolean;
   is_featured: boolean;
@@ -85,6 +86,7 @@ export async function getMembershipPlans(includeInactive = false): Promise<Membe
       price_kobo: Number(p.price_kobo) || 0,
       monthly_credits: Number(p.monthly_credits) || 0,
       paystack_plan_code: p.paystack_plan_code || null,
+      paystack_plan_code_test: p.paystack_plan_code_test || null,
       benefits: Array.isArray(p.benefits) ? p.benefits : [],
       is_active: Boolean(p.is_active),
       is_featured: Boolean(p.is_featured),

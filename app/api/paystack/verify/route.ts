@@ -63,6 +63,13 @@ export async function GET(req: NextRequest) {
     }
 
     const txData = verifyData.data;
+    const expectedMode = paystackSecret.startsWith("sk_live_") ? "live" : "test";
+    if (txData.domain && txData.domain !== expectedMode) {
+      return NextResponse.json(
+        { error: `Transaction mode mismatch: cannot verify a ${txData.domain} transaction in ${expectedMode} mode.` },
+        { status: 400 }
+      );
+    }
     const paidAmountKobo = Number(txData.amount);
     const paidCurrency = txData.currency || "NGN";
     const customerEmail = (

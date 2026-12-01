@@ -39,6 +39,12 @@ export async function GET(req: NextRequest) {
     }
 
     const tx = verifyRes.data;
+    if (tx.domain && tx.domain !== paystack.mode) {
+      return NextResponse.json(
+        { error: `Transaction mode mismatch: cannot verify a ${tx.domain} transaction in ${paystack.mode} mode.` },
+        { status: 400 }
+      );
+    }
     const paidAmountKobo = Number(tx.amount);
     const paidCurrency = tx.currency || "NGN";
 
