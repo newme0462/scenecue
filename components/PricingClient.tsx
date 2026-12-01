@@ -72,7 +72,6 @@ export default function PricingClient({
     { feature: "Buy individual prompts directly", explorer: "✓", credits: "✓", pro: "✓" },
     { feature: "Monthly prompt credits", explorer: "—", credits: "Pay as you go", pro: `${proCredits} / month` },
     { feature: "Credit expiration", explorer: "—", credits: "Never expire", pro: "Monthly billing cycle" },
-    { feature: "Exclusive Pro prompt collections", explorer: "—", credits: "—", pro: "✓ Included" },
     { feature: "Early access to new prompts", explorer: "—", credits: "—", pro: "✓ Included" },
     { feature: "Permanent ownership of unlocked prompts", explorer: "✓", credits: "✓", pro: "✓" },
   ];
@@ -110,7 +109,7 @@ export default function PricingClient({
           Start free with Explorer, top up non-expiring credits with up to 20% volume discounts, or save ~33% every month with SceneCue Pro.
         </p>
         <p className="text-[11px] text-mute bg-subtle/60 border border-line rounded-full px-4 py-1.5 inline-block">
-          Note: SceneCue provides curated AI video prompts & character sheets — not AI video rendering compute.
+          Note: SceneCue provides curated AI animation prompts &amp; character sheets — not AI video rendering compute.
         </p>
       </section>
 
@@ -161,9 +160,9 @@ export default function PricingClient({
             </div>
             <ul className="mt-6 space-y-2.5 text-xs text-ink">
               <li className="flex gap-2"><span className="text-accent">✓</span> {proCredits} monthly prompt credits</li>
-              <li className="flex gap-2"><span className="text-accent">✓</span> Exclusive Pro prompt collections</li>
               <li className="flex gap-2"><span className="text-accent">✓</span> Early access to selected new prompts</li>
               <li className="flex gap-2"><span className="text-accent">✓</span> All Explorer benefits included</li>
+              <li className="flex gap-2"><span className="text-accent">✓</span> Buy additional non-expiring credits anytime</li>
               <li className="flex gap-2"><span className="text-accent">✓</span> Permanent access to unlocked prompts</li>
             </ul>
           </div>

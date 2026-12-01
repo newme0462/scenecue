@@ -4,7 +4,6 @@ import Link from "next/link";
 import { isPromptNew, type Prompt } from "@/lib/data";
 import { getPromptCreditCost } from "@/lib/credits";
 import { useCustomer } from "./CustomerContext";
-import PriceDisplay from "./PriceDisplay";
 
 export default function PromptCard({ p }: { p: Prompt }) {
   const model = p.model_name || "Seedance 2.5";
@@ -41,7 +40,7 @@ export default function PromptCard({ p }: { p: Prompt }) {
           {model}
         </div>
 
-        {/* Badges (Top Right): New, Purchased, Free/Premium */}
+        {/* Badges (Top Right): New, Pro Early Access, Owned, Free/Premium */}
         <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
           {isNew && (
             <span className="rounded-full bg-accent/90 backdrop-blur-xs px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-white shadow-sm">
@@ -56,7 +55,7 @@ export default function PromptCard({ p }: { p: Prompt }) {
 
           {owned ? (
             <span className="rounded-full bg-emerald-500/90 backdrop-blur-xs px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase text-white shadow-sm flex items-center gap-1">
-              <span>✓</span> Purchased
+              <span>✓</span> Owned
             </span>
           ) : (
             <span
@@ -118,7 +117,6 @@ export default function PromptCard({ p }: { p: Prompt }) {
       {/* Card Body */}
       <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
         <div>
-          {/* Category Tag & Extras */}
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold uppercase tracking-wider text-accent text-[11px]">
               {p.category}
@@ -131,48 +129,59 @@ export default function PromptCard({ p }: { p: Prompt }) {
             )}
           </div>
 
-          {/* Prompt Title */}
           <h3 className="mt-2 font-serif text-base sm:text-lg font-semibold leading-snug text-ink transition duration-200 group-hover:text-accent line-clamp-1 sm:line-clamp-2">
             {p.title}
           </h3>
 
-          {/* Description */}
           <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-mute">{p.description}</p>
         </div>
 
-        {/* Card Footer: Price & CTA */}
+        {/* Card Footer: Credit Cost / Free / Owned */}
         <div className="mt-4 sm:mt-5 flex items-center justify-between border-t border-line/60 pt-3 sm:pt-4 gap-2">
           <div className="min-w-0">
             {owned ? (
               <span className="font-serif text-base font-semibold block truncate text-emerald-600 dark:text-emerald-400">
-                Purchased
+                Owned
               </span>
             ) : p.is_free ? (
               <span className="font-serif text-base font-semibold block truncate text-ink">
                 Free
               </span>
             ) : (
-              <div className="flex items-baseline gap-1.5 flex-wrap">
-                <PriceDisplay priceKobo={p.price_kobo} variant="card" />
-                {creditCost > 0 && (
-                  <span className="rounded-md bg-accent/10 border border-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
-                    {creditCost} cr
-                  </span>
-                )}
-              </div>
+              <span className="inline-flex items-center gap-1.5 font-serif text-base font-semibold text-ink">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-accent shrink-0"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v10" />
+                  <path d="M9 10.5c0-1 1.2-1.5 3-1.5s3 .5 3 1.5-1.2 1.5-3 1.5-3 .5-3 1.5 1.2 1.5 3 1.5 3-.5 3-1.5" />
+                </svg>
+                <span>
+                  {creditCost} {creditCost === 1 ? "Credit" : "Credits"}
+                </span>
+              </span>
             )}
             <span className="block text-[10px] text-mute truncate mt-0.5">
               {owned
-                ? "Permanent ownership"
+                ? "Permanent access"
                 : p.is_free
                 ? "Instant .txt download"
                 : p.has_character_sheet
                 ? "Includes PNG Character Sheet"
-                : "One-time payment"}
+                : "Permanent unlock"}
             </span>
           </div>
 
-          {/* CTA Pill */}
           <span
             className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 sm:px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-200 ${
               owned

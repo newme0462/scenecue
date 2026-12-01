@@ -95,9 +95,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Link href="/#browse" className="text-mute hover:text-ink transition hidden sm:inline-block">
                   Explore Prompts
                 </Link>
-                <Link href="/collections" className="text-mute hover:text-ink transition hidden md:inline-block">
-                  Collections
-                </Link>
                 <Link href="/pricing" className="text-mute hover:text-ink transition hidden sm:inline-block">
                   Pricing
                 </Link>
@@ -184,11 +181,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li>
                       <Link href="/#browse" className="hover:text-ink transition">
                         Explore Prompts
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/collections" className="hover:text-ink transition">
-                        Collections
                       </Link>
                     </li>
                     <li>

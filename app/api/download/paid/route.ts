@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyExpiringDownloadToken } from "@/lib/tokens";
 import { getPromptBySlug, getPromptContent } from "@/lib/data";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { attachDownloadDedupCookie, shouldCountDownload } from "@/lib/download-dedup";
 
 export async function GET(req: NextRequest) {
   try {
@@ -96,8 +97,9 @@ GENERATION NOTES:
       });
     }
 
-    // Safely increment downloads_count if the column exists in Supabase
-    if (prompt.id) {
+    // Safely increment downloads_count only on authorized, non-duplicate downloads
+    const countThisDownload = Boolean(prompt.id && shouldCountDownload(req, prompt.id));
+    if (countThisDownload && prompt.id) {
       const adminClient = createAdminClient();
       if (adminClient) {
         try {
@@ -116,7 +118,7 @@ GENERATION NOTES:
       }
     }
 
-    return new NextResponse(fileBody, {
+    const res = new NextResponse(fileBody, {
       status: 200,
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
@@ -124,6 +126,10 @@ GENERATION NOTES:
         "Cache-Control": "private, no-cache, no-store, must-revalidate",
       },
     });
+    if (prompt.id) {
+      attachDownloadDedupCookie(res, req, prompt.id);
+    }
+    return res;
   } catch (err: any) {
     console.error("Paid download error:", err);
     return new NextResponse("Failed to download purchased prompt", { status: 500 });

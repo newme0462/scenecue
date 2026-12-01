@@ -4,14 +4,14 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "SceneCue — Privacy Policy | DicksonGrafiks Academy",
   description:
-    "Privacy Policy for SceneCue, an AI animation and video prompt library operated by DicksonGrafiks Academy. Learn how your account, authentication, transactions, and data are handled.",
+    "Privacy Policy for SceneCue, an AI animation & cinematic prompt library operated by DicksonGrafiks Academy. Learn how your account, authentication, transactions, and data are handled.",
   alternates: {
     canonical: "/privacy",
   },
   openGraph: {
     title: "SceneCue — Privacy Policy",
     description:
-      "Privacy Policy for SceneCue, an AI animation and video prompt library operated by DicksonGrafiks Academy.",
+      "Privacy Policy for SceneCue, an AI animation & cinematic prompt library operated by DicksonGrafiks Academy.",
     url: "/privacy",
     type: "website",
   },

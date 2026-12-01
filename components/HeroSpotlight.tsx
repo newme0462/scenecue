@@ -77,7 +77,7 @@ export default function HeroSpotlight({ prompts }: HeroSpotlightProps) {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
-              <span>Curated AI Video Prompt Library</span>
+              <span>Curated AI Animation Prompt Library</span>
             </div>
 
             {/* Main Headline */}
@@ -90,7 +90,7 @@ export default function HeroSpotlight({ prompts }: HeroSpotlightProps) {
 
             {/* Supporting Text */}
             <p className="mt-4 sm:mt-5 text-sm sm:text-base leading-relaxed text-mute md:text-lg max-w-xl text-pretty">
-              Discover premium AI video prompts for cinematic, animated, and stylized scenes. Preview the
+              Discover premium AI animation prompts for cinematic, animated, and stylized scenes. Preview the
               result, unlock the prompt, and create your own.
             </p>
 

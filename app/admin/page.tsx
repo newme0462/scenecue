@@ -54,7 +54,7 @@ interface PurchaseItem {
   created_at: string;
 }
 
-type TabType = "Overview" | "Prompts" | "Add prompt" | "Edit prompt" | "Collections" | "Credits" | "Memberships" | "Promo codes" | "Purchases";
+type TabType = "Overview" | "Prompts" | "Add prompt" | "Edit prompt" | "Credits" | "Memberships" | "Promo codes" | "Purchases";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -454,7 +454,7 @@ export default function AdminDashboard() {
         {/* Sidebar Nav */}
         <aside className="md:w-52 shrink-0">
           <nav className="flex items-center md:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-2 md:pb-0">
-            {(["Overview", "Prompts", editingId ? "Edit prompt" : "Add prompt", "Collections", "Credits", "Memberships", "Promo codes", "Purchases"] as TabType[]).map(
+            {(["Overview", "Prompts", editingId ? "Edit prompt" : "Add prompt", "Credits", "Memberships", "Promo codes", "Purchases"] as TabType[]).map(
               (n) => {
                 const isSelected = activeTab === (n === "Edit prompt" ? "Add prompt" : n);
                 return (
@@ -1255,7 +1255,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {(activeTab === "Collections" || activeTab === "Credits" || activeTab === "Memberships") && (
+          {(activeTab === "Credits" || activeTab === "Memberships") && (
             <AdminEcosystemPanel mode={activeTab} prompts={prompts} />
           )}
 

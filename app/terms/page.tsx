@@ -4,14 +4,14 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "SceneCue — Terms of Service | DicksonGrafiks Academy",
   description:
-    "Terms of Service governing the use of SceneCue, an AI animation and video prompt library operated by DicksonGrafiks Academy. Understand your rights, purchase terms, and content usage licenses.",
+    "Terms of Service governing the use of SceneCue, an AI animation & cinematic prompt library operated by DicksonGrafiks Academy. Understand your rights, purchase terms, and content usage licenses.",
   alternates: {
     canonical: "/terms",
   },
   openGraph: {
     title: "SceneCue — Terms of Service",
     description:
-      "Terms of Service governing the use of SceneCue, an AI animation and video prompt library operated by DicksonGrafiks Academy.",
+      "Terms of Service governing the use of SceneCue, an AI animation & cinematic prompt library operated by DicksonGrafiks Academy.",
     url: "/terms",
     type: "website",
   },

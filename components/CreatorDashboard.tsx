@@ -967,7 +967,7 @@ export function CreatorDashboard({
                       SceneCue Pro ({naira(proPlan?.price_kobo || 499900)}/month)
                     </p>
                     <p className="text-mute">
-                      {proPlan?.monthly_credits || 75} monthly credits (₦7,500 value), Pro-included collections, and early access to new prompts.
+                      {proPlan?.monthly_credits || 75} monthly credits (₦7,500 value) and early access to selected new prompts.
                     </p>
                   </div>
                 </div>

@@ -144,7 +144,7 @@ export default function FAQSection() {
           Frequently Asked Questions
         </h2>
         <p className="mt-2 text-xs text-mute max-w-xl mx-auto leading-relaxed">
-          Everything you need to know about purchasing, previewing, and downloading AI video prompts on SceneCue.
+          Everything you need to know about unlocking, previewing, and downloading AI animation prompts on SceneCue.
         </p>
       </div>
 

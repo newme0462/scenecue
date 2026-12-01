@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import PromptCard from "./PromptCard";
+import CreditsInfoTooltip from "./CreditsInfoTooltip";
 import type { Prompt } from "@/lib/data";
 
 interface CatalogueProps {
@@ -63,16 +64,14 @@ export default function Catalogue({ prompts }: CatalogueProps) {
         return timeB - timeA;
       });
     } else if (discoveryMode === "popular") {
-      // Calculate popularity dynamically using real engagement data (verified purchases + downloads).
-      // Only include prompts with real engagement (> 0) to avoid artificial rankings.
-      list = list.filter((p) => (p.engagement_count || 0) > 0);
+      // Rank all filtered published prompts (free & premium) dynamically by real downloads_count descending,
+      // using publication date (created_at) descending as secondary tie-breaker.
       list.sort((a, b) => {
-        const scoreA = a.engagement_count || 0;
-        const scoreB = b.engagement_count || 0;
-        if (scoreB !== scoreA) {
-          return scoreB - scoreA;
+        const dlA = Number(a.downloads_count) || 0;
+        const dlB = Number(b.downloads_count) || 0;
+        if (dlB !== dlA) {
+          return dlB - dlA;
         }
-        // Tie-breaker: newest first
         const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
         const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
         return timeB - timeA;
@@ -286,9 +285,11 @@ export default function Catalogue({ prompts }: CatalogueProps) {
           </button>
         </div>
 
-        {/* Small Informational Notice */}
-        <div className="flex items-center gap-1.5 text-xs text-mute font-medium">
-          <span>✨ Fresh creative prompts added weekly.</span>
+        {/* Unobtrusive Credits Info & Weekly Notice */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs text-mute">
+          <CreditsInfoTooltip />
+          <span className="hidden sm:inline text-line">•</span>
+          <span className="font-medium">✨ Fresh creative prompts added weekly.</span>
         </div>
       </div>
 
