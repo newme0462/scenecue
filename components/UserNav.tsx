@@ -7,7 +7,7 @@ import { showToast } from "./Toast";
 import { prepareOAuthRedirect } from "@/lib/urls";
 
 export default function UserNav() {
-  const { isAuthenticated, user, customerEmail, loading } = useCustomer();
+  const { isAuthenticated, user, customerEmail, wallet, hasActiveProAccess, loading } = useCustomer();
 
   const handleGoogleSignIn = async () => {
     try {
@@ -58,6 +58,16 @@ export default function UserNav() {
           </span>
         )}
         <span className="truncate max-w-[64px] xs:max-w-[80px] sm:max-w-[110px]">{displayName}</span>
+        {wallet && (
+          <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent">
+            {wallet.totalBalance} cr
+          </span>
+        )}
+        {hasActiveProAccess && (
+          <span className="hidden md:inline-block rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
+            Pro
+          </span>
+        )}
       </Link>
     );
   }

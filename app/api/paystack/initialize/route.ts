@@ -3,6 +3,7 @@ import { getPromptBySlug } from "@/lib/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getBaseUrl } from "@/lib/urls";
 import { getCurrentCustomer, syncCustomerPurchasesAndEntitlements } from "@/lib/auth";
+import { getUserActiveSubscription } from "@/lib/wallet";
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,6 +47,19 @@ export async function POST(req: NextRequest) {
         { error: "This prompt is free. Please download it directly without payment." },
         { status: 400 }
       );
+    }
+
+    if (prompt.early_access_pro) {
+      const sub = await getUserActiveSubscription(customer.id);
+      if (!sub?.hasActiveProAccess) {
+        return NextResponse.json(
+          {
+            error: "This prompt is currently in SceneCue Pro Early Access.",
+            early_access_pro: true,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     if (!prompt.price_kobo || prompt.price_kobo <= 0) {

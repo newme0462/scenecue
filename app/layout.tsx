@@ -95,17 +95,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Link href="/#browse" className="text-mute hover:text-ink transition hidden sm:inline-block">
                   Explore Prompts
                 </Link>
-                <Link href="/where-to-use" className="text-mute hover:text-ink transition hidden md:inline-block">
+                <Link href="/collections" className="text-mute hover:text-ink transition hidden md:inline-block">
+                  Collections
+                </Link>
+                <Link href="/pricing" className="text-mute hover:text-ink transition hidden sm:inline-block">
+                  Pricing
+                </Link>
+                <Link href="/where-to-use" className="text-mute hover:text-ink transition hidden lg:inline-block">
                   Where to Use
                 </Link>
-                <Link href="/#categories" className="text-mute hover:text-ink transition hidden lg:inline-block">
-                  Categories
-                </Link>
-                <Link href="/#faq" className="text-mute hover:text-ink transition hidden sm:inline-block">
+                <Link href="/#faq" className="text-mute hover:text-ink transition hidden lg:inline-block">
                   FAQ
                 </Link>
-                <Link href="/my-purchases" className="text-xs text-mute hover:text-ink transition hidden sm:inline-block">
-                  My Purchases
+                <Link href="/my-purchases" className="text-xs text-mute hover:text-ink transition hidden xl:inline-block">
+                  My Library
                 </Link>
                 <UserNav />
                 <div className="hidden sm:inline-block">
@@ -181,6 +184,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li>
                       <Link href="/#browse" className="hover:text-ink transition">
                         Explore Prompts
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/collections" className="hover:text-ink transition">
+                        Collections
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/pricing" className="hover:text-ink transition">
+                        Pricing & Credits
                       </Link>
                     </li>
                     <li>

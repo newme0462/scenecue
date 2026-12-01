@@ -5,6 +5,8 @@ import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { prepareOAuthRedirect } from "@/lib/urls";
 import { showToast } from "./Toast";
 import type { Prompt } from "@/lib/data";
+import { DEFAULT_PRICING_SETTINGS, type PricingSettings } from "@/lib/credits";
+import type { CustomerSubscriptionSummary, MembershipPlan, WalletSummary } from "@/lib/wallet";
 
 export interface PurchasedPromptSummary {
   promptId: string;
@@ -16,6 +18,8 @@ export interface PurchasedPromptSummary {
   previewVideoUrl: string | null;
   paidAt: string;
   reference?: string;
+  unlockSource?: string;
+  creditsSpent?: number;
   downloadUrl: string;
   hasCharacterSheet?: boolean;
   characterSheetDownloadUrl?: string | null;
@@ -34,6 +38,34 @@ export interface CustomerReceipt {
   paymentStatus: string;
 }
 
+export interface CreditLedgerEntry {
+  id: string;
+  entryType: string;
+  source: string;
+  amount: number;
+  balanceAfter: number;
+  purchasedBalanceAfter: number;
+  subscriptionBalanceAfter: number;
+  promoBalanceAfter: number;
+  promptTitle: string | null;
+  promptSlug: string | null;
+  collectionName: string | null;
+  reference: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface UnifiedTransaction {
+  id: string;
+  date: string;
+  type: string;
+  description: string;
+  amountKobo: number;
+  credits: number | null;
+  reference: string;
+  status: string;
+}
+
 export interface CustomerUserProfile {
   id: string | null;
   email: string;
@@ -49,6 +81,14 @@ interface CustomerContextType {
   purchasedSlugs: string[];
   purchases: PurchasedPromptSummary[];
   receipts: CustomerReceipt[];
+  wallet: WalletSummary | null;
+  subscription: CustomerSubscriptionSummary | null;
+  hasActiveProAccess: boolean;
+  creditLedger: CreditLedgerEntry[];
+  transactions: UnifiedTransaction[];
+  ownedCollectionIds: string[];
+  pricingSettings: PricingSettings;
+  membershipPlans: MembershipPlan[];
   favoritePromptIds: string[];
   savedPrompts: Prompt[];
   loadingFavorites: boolean;
@@ -68,6 +108,14 @@ const CustomerContext = createContext<CustomerContextType>({
   purchasedSlugs: [],
   purchases: [],
   receipts: [],
+  wallet: null,
+  subscription: null,
+  hasActiveProAccess: false,
+  creditLedger: [],
+  transactions: [],
+  ownedCollectionIds: [],
+  pricingSettings: DEFAULT_PRICING_SETTINGS,
+  membershipPlans: [],
   favoritePromptIds: [],
   savedPrompts: [],
   loadingFavorites: false,
@@ -87,12 +135,18 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
   const [purchasedSlugs, setPurchasedSlugs] = useState<string[]>([]);
   const [purchases, setPurchases] = useState<PurchasedPromptSummary[]>([]);
   const [receipts, setReceipts] = useState<CustomerReceipt[]>([]);
+  const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  const [subscription, setSubscription] = useState<CustomerSubscriptionSummary | null>(null);
+  const [creditLedger, setCreditLedger] = useState<CreditLedgerEntry[]>([]);
+  const [transactions, setTransactions] = useState<UnifiedTransaction[]>([]);
+  const [ownedCollectionIds, setOwnedCollectionIds] = useState<string[]>([]);
+  const [pricingSettings, setPricingSettings] = useState<PricingSettings>(DEFAULT_PRICING_SETTINGS);
+  const [membershipPlans, setMembershipPlans] = useState<MembershipPlan[]>([]);
   const [favoritePromptIds, setFavoritePromptIds] = useState<string[]>([]);
   const [savedPrompts, setSavedPrompts] = useState<Prompt[]>([]);
   const [loadingFavorites, setLoadingFavorites] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Refresh saved favorites from /api/favorites
   const refreshFavorites = useCallback(async () => {
     try {
       setLoadingFavorites(true);
@@ -117,6 +171,13 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/customer/session", { cache: "no-store" });
       const data = await res.json();
 
+      if (data?.pricingSettings) {
+        setPricingSettings(data.pricingSettings);
+      }
+      if (Array.isArray(data?.membershipPlans)) {
+        setMembershipPlans(data.membershipPlans);
+      }
+
       if (data && data.authenticated && data.email) {
         setIsAuthenticated(true);
         setUser(data.user || null);
@@ -124,8 +185,12 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
         setPurchasedSlugs(data.purchasedSlugs || []);
         setPurchases(data.purchases || []);
         setReceipts(data.receipts || []);
+        setWallet(data.wallet || null);
+        setSubscription(data.subscription || null);
+        setCreditLedger(data.creditLedger || []);
+        setTransactions(data.transactions || []);
+        setOwnedCollectionIds(data.ownedCollectionIds || []);
 
-        // Process any pending favorite action initiated prior to Google sign-in
         try {
           const pendingId = localStorage.getItem("scenecue_pending_favorite");
           if (pendingId) {
@@ -141,7 +206,6 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
           }
         } catch (_) {}
 
-        // Load authenticated customer favorites
         refreshFavorites();
       } else {
         setIsAuthenticated(false);
@@ -150,6 +214,11 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
         setPurchasedSlugs([]);
         setPurchases([]);
         setReceipts([]);
+        setWallet(null);
+        setSubscription(null);
+        setCreditLedger([]);
+        setTransactions([]);
+        setOwnedCollectionIds([]);
         setFavoritePromptIds([]);
         setSavedPrompts([]);
       }
@@ -160,20 +229,19 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshFavorites]);
 
-  // Sync with Supabase Auth state in real time
   useEffect(() => {
     refreshSession();
 
     try {
       const supabase = createBrowserSupabase();
       const {
-        data: { subscription },
+        data: { subscription: authSub },
       } = supabase.auth.onAuthStateChange(async () => {
         await refreshSession();
       });
 
       return () => {
-        subscription.unsubscribe();
+        authSub.unsubscribe();
       };
     } catch (_) {}
   }, [refreshSession]);
@@ -198,22 +266,22 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     setPurchasedSlugs([]);
     setPurchases([]);
     setReceipts([]);
+    setWallet(null);
+    setSubscription(null);
+    setCreditLedger([]);
+    setTransactions([]);
+    setOwnedCollectionIds([]);
     setFavoritePromptIds([]);
     setSavedPrompts([]);
   }, []);
 
   const isPurchased = useCallback(
-    (slug: string) => {
-      return purchasedSlugs.includes(slug);
-    },
+    (slug: string) => purchasedSlugs.includes(slug),
     [purchasedSlugs]
   );
 
   const isFavorite = useCallback(
-    (promptId?: string) => {
-      if (!promptId) return false;
-      return favoritePromptIds.includes(promptId);
-    },
+    (promptId?: string) => (promptId ? favoritePromptIds.includes(promptId) : false),
     [favoritePromptIds]
   );
 
@@ -221,7 +289,6 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     async (promptId: string, promptTitle?: string): Promise<boolean> => {
       if (!promptId) return false;
 
-      // Unauthenticated visitor -> Preserve intent & trigger Google login
       if (!isAuthenticated) {
         try {
           localStorage.setItem("scenecue_pending_favorite", promptId);
@@ -250,7 +317,6 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
       const currentlySaved = favoritePromptIds.includes(promptId);
 
       if (currentlySaved) {
-        // Optimistically remove from state
         setFavoritePromptIds((prev) => prev.filter((id) => id !== promptId));
         setSavedPrompts((prev) => prev.filter((p) => p.id !== promptId));
 
@@ -260,7 +326,6 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
           });
 
           if (!res.ok) {
-            // Revert on failure
             setFavoritePromptIds((prev) => [...prev, promptId]);
             showToast("Failed to remove prompt from saved collection.", "error");
             return true;
@@ -277,7 +342,6 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
           return true;
         }
       } else {
-        // Optimistically add to state
         setFavoritePromptIds((prev) => [...prev, promptId]);
 
         try {
@@ -288,7 +352,6 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
           });
 
           if (!res.ok) {
-            // Revert on failure
             setFavoritePromptIds((prev) => prev.filter((id) => id !== promptId));
             showToast("Failed to save prompt to collection.", "error");
             return false;
@@ -298,8 +361,7 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
             promptTitle ? `Saved "${promptTitle}" to your collection!` : "Saved to your collection!",
             "success"
           );
-          // Refresh full list in background so savedPrompts has the full prompt record
-          refreshFavorites();
+          await refreshFavorites();
           return true;
         } catch {
           setFavoritePromptIds((prev) => prev.filter((id) => id !== promptId));
@@ -320,6 +382,14 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
         purchasedSlugs,
         purchases,
         receipts,
+        wallet,
+        subscription,
+        hasActiveProAccess: Boolean(subscription?.hasActiveProAccess),
+        creditLedger,
+        transactions,
+        ownedCollectionIds,
+        pricingSettings,
+        membershipPlans,
         favoritePromptIds,
         savedPrompts,
         loadingFavorites,

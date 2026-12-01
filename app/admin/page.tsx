@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { naira } from "@/lib/data";
 import SearchablePromptSelect from "@/components/SearchablePromptSelect";
+import AdminEcosystemPanel from "@/components/AdminEcosystemPanel";
 
 interface PromptItem {
   id: string;
@@ -18,6 +19,10 @@ interface PromptItem {
   thumbnail_url: string | null;
   is_free: boolean;
   price_kobo: number;
+  credit_cost?: number | null;
+  credit_override?: boolean;
+  early_access_pro?: boolean;
+  needs_credit_review?: boolean;
   status: "published" | "draft" | "archived" | string;
   has_character_sheet?: boolean;
   character_sheet_url?: string | null;
@@ -49,7 +54,7 @@ interface PurchaseItem {
   created_at: string;
 }
 
-type TabType = "Overview" | "Prompts" | "Add prompt" | "Edit prompt" | "Promo codes" | "Purchases";
+type TabType = "Overview" | "Prompts" | "Add prompt" | "Edit prompt" | "Collections" | "Credits" | "Memberships" | "Promo codes" | "Purchases";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -73,6 +78,9 @@ export default function AdminDashboard() {
   const [formCharacterSheetUrl, setFormCharacterSheetUrl] = useState("");
   const [formIsFree, setFormIsFree] = useState(false);
   const [formPriceNaira, setFormPriceNaira] = useState("1500");
+  const [formCreditOverride, setFormCreditOverride] = useState(false);
+  const [formCreditCost, setFormCreditCost] = useState("15");
+  const [formEarlyAccessPro, setFormEarlyAccessPro] = useState(false);
   const [formStatus, setFormStatus] = useState("published");
   const [formDescription, setFormDescription] = useState("");
   const [formContent, setFormContent] = useState("");
@@ -197,6 +205,13 @@ export default function AdminDashboard() {
     setFormCharacterSheetUrl(p.character_sheet_url || "");
     setFormIsFree(p.is_free);
     setFormPriceNaira((p.price_kobo / 100).toString());
+    setFormCreditOverride(Boolean(p.credit_override));
+    setFormCreditCost(
+      p.credit_cost !== undefined && p.credit_cost !== null
+        ? String(p.credit_cost)
+        : String(Math.ceil((p.price_kobo || 0) / 10000))
+    );
+    setFormEarlyAccessPro(Boolean(p.early_access_pro));
     setFormStatus(p.status);
     setFormDescription(p.description);
     setFormContent(p.content || "");
@@ -216,6 +231,9 @@ export default function AdminDashboard() {
     setFormCharacterSheetUrl("");
     setFormIsFree(false);
     setFormPriceNaira("1500");
+    setFormCreditOverride(false);
+    setFormCreditCost("15");
+    setFormEarlyAccessPro(false);
     setFormStatus("published");
     setFormDescription("");
     setFormContent("");
@@ -239,6 +257,9 @@ export default function AdminDashboard() {
       thumbnail_url: formThumbnailUrl || null,
       is_free: formIsFree,
       price_kobo: priceKobo,
+      credit_override: !formIsFree && formCreditOverride,
+      credit_cost: formIsFree ? 0 : formCreditOverride ? parseInt(formCreditCost || "0", 10) : Math.ceil(priceKobo / 10000),
+      early_access_pro: formEarlyAccessPro,
       character_sheet_url: !formIsFree && formCharacterSheetUrl ? formCharacterSheetUrl.trim() : null,
       status: formStatus,
       description: formDescription,
@@ -433,7 +454,7 @@ export default function AdminDashboard() {
         {/* Sidebar Nav */}
         <aside className="md:w-52 shrink-0">
           <nav className="flex items-center md:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-2 md:pb-0">
-            {(["Overview", "Prompts", editingId ? "Edit prompt" : "Add prompt", "Promo codes", "Purchases"] as TabType[]).map(
+            {(["Overview", "Prompts", editingId ? "Edit prompt" : "Add prompt", "Collections", "Credits", "Memberships", "Promo codes", "Purchases"] as TabType[]).map(
               (n) => {
                 const isSelected = activeTab === (n === "Edit prompt" ? "Add prompt" : n);
                 return (
@@ -747,7 +768,19 @@ export default function AdminDashboard() {
                           </td>
                           <td className="text-mute">{p.category}</td>
                           <td>{p.is_free ? "Free" : "Premium"}</td>
-                          <td className="font-medium text-ink">{p.is_free ? "₦0" : naira(p.price_kobo)}</td>
+                          <td className="font-medium text-ink">
+                            {p.is_free ? "₦0" : naira(p.price_kobo)}
+                            {!p.is_free && (
+                              <span className="ml-1.5 text-[10px] font-semibold text-accent">
+                                ({p.credit_override && p.credit_cost !== null && p.credit_cost !== undefined ? p.credit_cost : Math.ceil(p.price_kobo / 10000)} cr)
+                              </span>
+                            )}
+                            {p.needs_credit_review && (
+                              <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                Review ₦100
+                              </span>
+                            )}
+                          </td>
                           <td>
                             <button
                               onClick={() => handleTogglePublish(p.id, p.status)}
@@ -981,7 +1014,7 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* Pricing / Access */}
-                <div className="rounded-xl border border-line bg-subtle/50 p-4">
+                <div className="rounded-xl border border-line bg-subtle/50 p-4 space-y-3">
                   <div className="flex flex-wrap items-center gap-6">
                     <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-ink">
                       <input
@@ -1003,12 +1036,54 @@ export default function AdminDashboard() {
                           min="100"
                           step="50"
                           value={formPriceNaira}
-                          onChange={(e) => setFormPriceNaira(e.target.value)}
+                          onChange={(e) => {
+                            setFormPriceNaira(e.target.value);
+                            if (!formCreditOverride) {
+                              const nVal = parseFloat(e.target.value || "0");
+                              setFormCreditCost(String(Math.ceil(nVal / 100)));
+                            }
+                          }}
                           className="w-32 rounded-lg border border-line bg-card px-3 py-1.5 text-sm text-ink outline-none focus:border-accent"
                         />
                       </div>
                     )}
                   </div>
+
+                  {!formIsFree && (
+                    <div className="flex flex-wrap items-center gap-6 pt-2 border-t border-line/60 text-xs">
+                      <label className="flex cursor-pointer items-center gap-2 text-ink">
+                        <input
+                          type="checkbox"
+                          checked={formCreditOverride}
+                          onChange={(e) => setFormCreditOverride(e.target.checked)}
+                          className="h-4 w-4 rounded text-accent"
+                        />
+                        <span>Override default credit cost (1 credit = ₦100)</span>
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-mute uppercase tracking-wider text-[11px]">Credits:</span>
+                        <input
+                          type="number"
+                          min="0"
+                          disabled={!formCreditOverride}
+                          value={formCreditOverride ? formCreditCost : Math.ceil((parseFloat(formPriceNaira || "0")) / 100)}
+                          onChange={(e) => setFormCreditCost(e.target.value)}
+                          className="w-24 rounded-lg border border-line bg-card px-3 py-1 text-sm text-ink disabled:opacity-60"
+                        />
+                      </div>
+
+                      <label className="flex cursor-pointer items-center gap-2 text-purple-700 dark:text-purple-300 font-medium">
+                        <input
+                          type="checkbox"
+                          checked={formEarlyAccessPro}
+                          onChange={(e) => setFormEarlyAccessPro(e.target.checked)}
+                          className="h-4 w-4 rounded text-purple-600"
+                        />
+                        <span>SceneCue Pro Early Access</span>
+                      </label>
+                    </div>
+                  )}
                 </div>
 
                 {/* Cloudinary Preview Video URL & Live Player */}
@@ -1178,6 +1253,10 @@ export default function AdminDashboard() {
                 </div>
               </form>
             </div>
+          )}
+
+          {(activeTab === "Collections" || activeTab === "Credits" || activeTab === "Memberships") && (
+            <AdminEcosystemPanel mode={activeTab} prompts={prompts} />
           )}
 
           {/* TAB 4: PROMOTIONAL CODES (SECURE HASHING) */}

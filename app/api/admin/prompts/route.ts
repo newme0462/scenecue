@@ -66,6 +66,9 @@ export async function POST(req: NextRequest) {
       thumbnail_url,
       is_free,
       price_kobo,
+      credit_cost,
+      credit_override,
+      early_access_pro,
       status,
       content,
       character_sheet_url,
@@ -90,6 +93,15 @@ export async function POST(req: NextRequest) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)+/g, "");
 
+    const resolvedPriceKobo = is_free ? 0 : Number(price_kobo || 0);
+    const hasCreditOverride = !is_free && Boolean(credit_override);
+    const resolvedCreditCost = is_free
+      ? 0
+      : hasCreditOverride && credit_cost !== undefined && credit_cost !== null
+      ? Math.max(0, Number(credit_cost))
+      : Math.ceil(resolvedPriceKobo / 10000);
+    const needsCreditReview = !is_free && resolvedPriceKobo % 10000 !== 0;
+
     // 1. Insert metadata into prompts
     const promptPayload: any = {
       title: title.trim(),
@@ -101,7 +113,11 @@ export async function POST(req: NextRequest) {
       preview_video_url: preview_video_url.trim(),
       thumbnail_url: thumbnail_url ? thumbnail_url.trim() : null,
       is_free: Boolean(is_free),
-      price_kobo: is_free ? 0 : Number(price_kobo || 0),
+      price_kobo: resolvedPriceKobo,
+      credit_cost: resolvedCreditCost,
+      credit_override: hasCreditOverride,
+      early_access_pro: Boolean(early_access_pro),
+      needs_credit_review: needsCreditReview,
       has_character_sheet: Boolean(cleanSheetUrl),
       status: status || "draft",
     };

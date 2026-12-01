@@ -29,6 +29,9 @@ export async function PUT(
       thumbnail_url,
       is_free,
       price_kobo,
+      credit_cost,
+      credit_override,
+      early_access_pro,
       status,
       content,
       character_sheet_url,
@@ -60,10 +63,33 @@ export async function PUT(
     if (thumbnail_url !== undefined) updatePayload.thumbnail_url = thumbnail_url ? thumbnail_url.trim() : null;
     if (is_free !== undefined) {
       updatePayload.is_free = Boolean(is_free);
-      if (is_free) updatePayload.price_kobo = 0;
+      if (is_free) {
+        updatePayload.price_kobo = 0;
+        updatePayload.credit_cost = 0;
+        updatePayload.credit_override = false;
+        updatePayload.needs_credit_review = false;
+      }
     }
     if (price_kobo !== undefined && !updatePayload.is_free) {
-      updatePayload.price_kobo = Number(price_kobo);
+      const pKobo = Number(price_kobo);
+      updatePayload.price_kobo = pKobo;
+      updatePayload.needs_credit_review = pKobo % 10000 !== 0;
+      if (!credit_override) {
+        updatePayload.credit_cost = Math.ceil(pKobo / 10000);
+      }
+    }
+    if (credit_override !== undefined && !updatePayload.is_free) {
+      updatePayload.credit_override = Boolean(credit_override);
+      if (credit_override && credit_cost !== undefined) {
+        updatePayload.credit_cost = Math.max(0, Number(credit_cost));
+      } else if (!credit_override && updatePayload.price_kobo !== undefined) {
+        updatePayload.credit_cost = Math.ceil(updatePayload.price_kobo / 10000);
+      }
+    } else if (credit_cost !== undefined && !updatePayload.is_free) {
+      updatePayload.credit_cost = Math.max(0, Number(credit_cost));
+    }
+    if (early_access_pro !== undefined) {
+      updatePayload.early_access_pro = Boolean(early_access_pro);
     }
     if (status !== undefined) updatePayload.status = status;
     if (cleanSheetUrl !== undefined) {

@@ -13,6 +13,10 @@ export type Prompt = {
   thumbnail_url: string | null;
   is_free: boolean;
   price_kobo: number;
+  credit_cost?: number | null;
+  credit_override?: boolean;
+  early_access_pro?: boolean;
+  needs_credit_review?: boolean;
   currency?: string;
   status: "published" | "draft" | "archived" | string;
   has_character_sheet?: boolean;
@@ -148,10 +152,10 @@ export async function getPrompts(): Promise<Prompt[]> {
   try {
     const supabase = createClient(url, key);
     
-    // First attempt query including downloads_count and has_character_sheet
+    // First attempt query including downloads_count, has_character_sheet, and 2.0 credit fields
     let { data, error } = await supabase
       .from("prompts")
-      .select("id, slug, title, description, category, tags, model_name, preview_video_url, thumbnail_url, is_free, price_kobo, currency, status, created_at, has_character_sheet, downloads_count")
+      .select("id, slug, title, description, category, tags, model_name, preview_video_url, thumbnail_url, is_free, price_kobo, credit_cost, credit_override, early_access_pro, needs_credit_review, currency, status, created_at, has_character_sheet, downloads_count")
       .eq("status", "published")
       .order("created_at", { ascending: false });
 
@@ -170,10 +174,25 @@ export async function getPrompts(): Promise<Prompt[]> {
           .select("id, slug, title, description, category, tags, model_name, preview_video_url, thumbnail_url, is_free, price_kobo, currency, status, created_at")
           .eq("status", "published")
           .order("created_at", { ascending: false });
-        data = (rawFallback.data || []).map((p) => ({ ...p, has_character_sheet: false, downloads_count: 0 }));
+        data = (rawFallback.data || []).map((p) => ({
+          ...p,
+          has_character_sheet: false,
+          downloads_count: 0,
+          credit_cost: null,
+          credit_override: false,
+          early_access_pro: false,
+          needs_credit_review: false,
+        }));
         error = rawFallback.error;
       } else {
-        data = (fallback.data || []).map((p) => ({ ...p, downloads_count: 0 }));
+        data = (fallback.data || []).map((p) => ({
+          ...p,
+          downloads_count: 0,
+          credit_cost: null,
+          credit_override: false,
+          early_access_pro: false,
+          needs_credit_review: false,
+        }));
         error = fallback.error;
       }
     }
@@ -244,7 +263,7 @@ export async function getPromptBySlug(slug: string): Promise<Prompt | null> {
     
     let { data, error } = await supabase
       .from("prompts")
-      .select("id, slug, title, description, category, tags, model_name, preview_video_url, thumbnail_url, is_free, price_kobo, currency, status, created_at, has_character_sheet")
+      .select("id, slug, title, description, category, tags, model_name, preview_video_url, thumbnail_url, is_free, price_kobo, credit_cost, credit_override, early_access_pro, needs_credit_review, currency, status, created_at, has_character_sheet")
       .eq("slug", slug)
       .maybeSingle();
 
@@ -254,7 +273,16 @@ export async function getPromptBySlug(slug: string): Promise<Prompt | null> {
         .select("id, slug, title, description, category, tags, model_name, preview_video_url, thumbnail_url, is_free, price_kobo, currency, status, created_at")
         .eq("slug", slug)
         .maybeSingle();
-      data = fallback.data ? { ...fallback.data, has_character_sheet: false } : null;
+      data = fallback.data
+        ? {
+            ...fallback.data,
+            has_character_sheet: false,
+            credit_cost: null,
+            credit_override: false,
+            early_access_pro: false,
+            needs_credit_review: false,
+          }
+        : null;
       error = fallback.error;
     }
 
@@ -342,4 +370,92 @@ export async function getPromptCharacterSheet(promptIdOrSlug: string): Promise<s
   }
 
   return demoMatch?.character_sheet_url || null;
+}
+
+
+export type PromptCollection = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  cover_image_url: string | null;
+  cash_price_kobo: number;
+  credit_price: number;
+  pro_included: boolean;
+  pro_exclusive: boolean;
+  status: "draft" | "published" | "archived" | string;
+  sort_order: number;
+  created_at?: string;
+  prompts: Prompt[];
+  combinedValueKobo: number;
+  combinedCreditValue: number;
+};
+
+export async function getPublishedCollections(): Promise<PromptCollection[]> {
+  const admin = createAdminClient();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!admin && (!url || !key)) return [];
+
+  const client = admin || createClient(url!, key!);
+
+  try {
+    const { data, error } = await client
+      .from("prompt_collections")
+      .select(`
+        *,
+        collection_items (
+          sort_order,
+          prompts (
+            id, slug, title, description, category, tags, model_name,
+            preview_video_url, thumbnail_url, is_free, price_kobo,
+            credit_cost, credit_override, early_access_pro, status, created_at, has_character_sheet
+          )
+        )
+      `)
+      .eq("status", "published")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
+
+    if (error || !data) return [];
+
+    return data.map((col: any) => {
+      const items = (col.collection_items || [])
+        .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
+        .map((ci: any) => ci.prompts)
+        .filter((p: any) => p && p.status === "published");
+
+      const combinedValueKobo = items.reduce((sum: number, p: any) => sum + (p.is_free ? 0 : Number(p.price_kobo) || 0), 0);
+      const combinedCreditValue = items.reduce((sum: number, p: any) => {
+        if (p.is_free) return sum;
+        if (p.credit_override && typeof p.credit_cost === "number") return sum + p.credit_cost;
+        return sum + Math.ceil((Number(p.price_kobo) || 0) / 10000);
+      }, 0);
+
+      return {
+        id: col.id,
+        slug: col.slug,
+        name: col.name,
+        description: col.description || "",
+        cover_image_url: col.cover_image_url || null,
+        cash_price_kobo: Number(col.cash_price_kobo) || 0,
+        credit_price: Number(col.credit_price) || 0,
+        pro_included: Boolean(col.pro_included),
+        pro_exclusive: Boolean(col.pro_exclusive),
+        status: col.status,
+        sort_order: Number(col.sort_order) || 0,
+        created_at: col.created_at,
+        prompts: items,
+        combinedValueKobo,
+        combinedCreditValue,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function getCollectionBySlug(slug: string): Promise<PromptCollection | null> {
+  const all = await getPublishedCollections();
+  return all.find((c) => c.slug === slug) || null;
 }

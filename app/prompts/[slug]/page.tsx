@@ -7,6 +7,7 @@ import PromptCheckout from "@/components/PromptCheckout";
 import SharePromptButton from "@/components/SharePromptButton";
 import SavePromptButton from "@/components/SavePromptButton";
 import { getPrompts, getPromptBySlug, getPromptContent } from "@/lib/data";
+import { getCurrentCustomer } from "@/lib/auth";
 import { getVerifiedCustomerEmail } from "@/lib/customer-session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPromptShareUrl, getCanonicalUrl } from "@/lib/urls";
@@ -76,23 +77,39 @@ export default async function PromptPage({ params }: PromptPageProps) {
   const model = p.model_name || "Seedance 2.5";
 
   // Check if visitor has verified customer ownership of this prompt
-  const verifiedEmail = await getVerifiedCustomerEmail();
+  const [verifiedEmail, currentCustomer] = await Promise.all([
+    getVerifiedCustomerEmail(),
+    getCurrentCustomer(),
+  ]);
   let initialContent = p.is_free ? await getPromptContent(p.id || p.slug, true) : null;
 
-  if (!initialContent && verifiedEmail && p.id) {
+  if (!initialContent && p.id && (verifiedEmail || currentCustomer?.id)) {
     const adminClient = createAdminClient();
     if (adminClient) {
       try {
-        const { data: purchase } = await adminClient
-          .from("purchases")
-          .select("id")
-          .eq("prompt_id", p.id)
-          .eq("buyer_email", verifiedEmail)
-          .eq("payment_status", "paid")
-          .maybeSingle();
+        if (currentCustomer?.id) {
+          const { data: ent } = await adminClient
+            .from("customer_entitlements")
+            .select("id")
+            .eq("prompt_id", p.id)
+            .eq("user_id", currentCustomer.id)
+            .maybeSingle();
+          if (ent) {
+            initialContent = await getPromptContent(p.id, false);
+          }
+        }
+        if (!initialContent && verifiedEmail) {
+          const { data: purchase } = await adminClient
+            .from("purchases")
+            .select("id")
+            .eq("prompt_id", p.id)
+            .eq("buyer_email", verifiedEmail)
+            .eq("payment_status", "paid")
+            .maybeSingle();
 
-        if (purchase) {
-          initialContent = await getPromptContent(p.id, false);
+          if (purchase) {
+            initialContent = await getPromptContent(p.id, false);
+          }
         }
       } catch (_) {}
     }

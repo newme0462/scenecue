@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { isPromptNew, type Prompt } from "@/lib/data";
+import { getPromptCreditCost } from "@/lib/credits";
 import { useCustomer } from "./CustomerContext";
 import PriceDisplay from "./PriceDisplay";
 
@@ -11,6 +12,7 @@ export default function PromptCard({ p }: { p: Prompt }) {
   const { isPurchased, isFavorite, toggleFavorite } = useCustomer();
   const owned = !p.is_free && isPurchased(p.slug);
   const saved = p.id ? isFavorite(p.id) : false;
+  const creditCost = getPromptCreditCost(p);
 
   return (
     <Link
@@ -44,6 +46,11 @@ export default function PromptCard({ p }: { p: Prompt }) {
           {isNew && (
             <span className="rounded-full bg-accent/90 backdrop-blur-xs px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-white shadow-sm">
               New
+            </span>
+          )}
+          {p.early_access_pro && !owned && (
+            <span className="rounded-full bg-purple-600/90 backdrop-blur-xs px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-white shadow-sm">
+              Pro Early Access
             </span>
           )}
 
@@ -145,7 +152,14 @@ export default function PromptCard({ p }: { p: Prompt }) {
                 Free
               </span>
             ) : (
-              <PriceDisplay priceKobo={p.price_kobo} variant="card" />
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <PriceDisplay priceKobo={p.price_kobo} variant="card" />
+                {creditCost > 0 && (
+                  <span className="rounded-md bg-accent/10 border border-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                    {creditCost} cr
+                  </span>
+                )}
+              </div>
             )}
             <span className="block text-[10px] text-mute truncate mt-0.5">
               {owned

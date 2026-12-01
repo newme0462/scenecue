@@ -2,10 +2,12 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { naira, type Prompt } from "@/lib/data";
+import { getPromptCreditCost } from "@/lib/credits";
 import { showToast } from "./Toast";
 import PriceDisplay from "./PriceDisplay";
+import CreditPurchaseWidget from "./CreditPurchaseWidget";
 import { useCustomer } from "./CustomerContext";
 import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { prepareOAuthRedirect } from "@/lib/urls";
@@ -17,27 +19,37 @@ interface PromptCheckoutProps {
 
 export default function PromptCheckout({ prompt, initialContent }: PromptCheckoutProps) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const paymentParam = searchParams.get("payment");
-  const referenceParam = searchParams.get("reference");
+  const referenceParam = searchParams.get("reference") || searchParams.get("trxref");
 
   const {
     isAuthenticated,
     user,
     isPurchased,
     purchases,
+    wallet,
+    hasActiveProAccess,
     refreshSession,
     customerEmail: verifiedEmail,
   } = useCustomer();
 
-  // Find if customer already permanently owns this prompt
   const ownedPurchase = useMemo(() => {
     return purchases.find((p) => p.slug === prompt.slug);
   }, [purchases, prompt.slug]);
 
   const isPermanentlyOwned = !prompt.is_free && (isPurchased(prompt.slug) || Boolean(ownedPurchase));
+  const creditCost = useMemo(() => getPromptCreditCost(prompt), [prompt]);
+  const availableCredits = wallet?.totalBalance ?? 0;
+  const hasEnoughCredits = availableCredits >= creditCost;
+  const shortage = Math.max(0, creditCost - availableCredits);
+  const remainingAfterUnlock = Math.max(0, availableCredits - creditCost);
 
-  // Loading and interaction states
+  // Loading & interaction states
   const [loading, setLoading] = useState(false);
+  const [creditConfirming, setCreditConfirming] = useState(false);
+  const [unlockingCredits, setUnlockingCredits] = useState(false);
+  const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
 
   // Promo code modal state
@@ -46,10 +58,9 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
 
-  // Copied indicator
   const [copied, setCopied] = useState(false);
 
-  // Verified purchase state (from immediate redirect from Paystack)
+  // Verified purchase state
   const [verifiedDownloadUrl, setVerifiedDownloadUrl] = useState<string | null>(null);
   const [verifiedCharacterSheetUrl, setVerifiedCharacterSheetUrl] = useState<string | null>(null);
   const [hasCharacterSheet, setHasCharacterSheet] = useState<boolean>(
@@ -59,7 +70,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
   const [verifiedContent, setVerifiedContent] = useState<string | null>(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
 
-  // Sync owned purchase data when available
   useEffect(() => {
     if (ownedPurchase) {
       if (ownedPurchase.downloadUrl) setVerifiedDownloadUrl(ownedPurchase.downloadUrl);
@@ -73,7 +83,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     }
   }, [ownedPurchase]);
 
-  // Active prompt content for access
   const activeContent = prompt.is_free
     ? initialContent || prompt.content || ""
     : verifiedContent || ownedPurchase?.promptContent || "";
@@ -86,7 +95,7 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
 
   const modelName = prompt.model_name || "Seedance 2.5";
 
-  // Automatically verify when returning from Paystack redirect
+  // Automatically verify when returning from Paystack direct purchase redirect
   useEffect(() => {
     if (paymentParam === "verify" && referenceParam) {
       setVerifyingPayment(true);
@@ -96,21 +105,17 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
           if (data.success && data.downloadUrl) {
             setVerifiedDownloadUrl(data.downloadUrl);
             setVerifiedReference(data.reference);
-            if (data.promptContent) {
-              setVerifiedContent(data.promptContent);
-            }
+            if (data.promptContent) setVerifiedContent(data.promptContent);
             if (data.characterSheetDownloadUrl) {
               setVerifiedCharacterSheetUrl(data.characterSheetDownloadUrl);
               setHasCharacterSheet(true);
             } else if (data.hasCharacterSheet === false) {
               setHasCharacterSheet(false);
             }
-            // Refresh customer session so ownership persists across the app
             refreshSession();
             showToast("Payment verified! Your prompt is unlocked.", "success");
           } else {
-            const err = data.error || "Payment verification failed. Please contact support.";
-            showToast(err, "error");
+            showToast(data.error || "Payment verification failed. Please contact support.", "error");
           }
         })
         .catch((err) => {
@@ -122,19 +127,35 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     }
   }, [paymentParam, referenceParam, refreshSession]);
 
-  // Robust Copy to Clipboard with mobile fallback
+  // Also handle returning from Credit Top-up on this prompt page
+  useEffect(() => {
+    const creditPayment = searchParams.get("credit_payment");
+    if (creditPayment === "verify" && referenceParam) {
+      fetch(`/api/credits/verify?reference=${encodeURIComponent(referenceParam)}`)
+        .then((r) => r.json())
+        .then(async (data) => {
+          if (data?.success && data?.verified) {
+            await refreshSession();
+            showToast(`${data.creditsAdded} credits added! You can now unlock this prompt.`, "success");
+            const url = new URL(window.location.href);
+            url.searchParams.delete("credit_payment");
+            url.searchParams.delete("reference");
+            url.searchParams.delete("trxref");
+            router.replace(url.pathname + url.search, { scroll: false });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [searchParams, referenceParam, refreshSession, router]);
+
   const handleCopyPrompt = useCallback(
     async (text: string) => {
       let targetText = text;
-
-      // If text not in memory yet (e.g. for free prompt), fetch it
       if (!targetText && prompt.is_free) {
         try {
           const res = await fetch(`/api/download/free?slug=${encodeURIComponent(prompt.slug)}&format=json`);
           const data = await res.json();
-          if (data.promptContent) {
-            targetText = data.promptContent;
-          }
+          if (data.promptContent) targetText = data.promptContent;
         } catch (_) {}
       }
 
@@ -159,7 +180,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
           textArea.value = targetText;
           textArea.style.position = "fixed";
           textArea.style.left = "-999999px";
-          textArea.style.top = "-999999px";
           document.body.appendChild(textArea);
           textArea.focus();
           textArea.select();
@@ -181,16 +201,13 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     [prompt.is_free, prompt.slug]
   );
 
-  // Robust TXT file download
   const handleDownloadTxt = useCallback(
     (customUrl?: string | null) => {
       showToast("TXT download started!", "success");
-
       if (customUrl) {
         window.location.href = customUrl;
         return;
       }
-
       if (prompt.is_free) {
         window.location.href = `/api/download/free?slug=${encodeURIComponent(prompt.slug)}`;
       } else if (verifiedDownloadUrl) {
@@ -202,16 +219,13 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     [prompt.is_free, prompt.slug, verifiedDownloadUrl, ownedPurchase]
   );
 
-  // Robust Character Sheet PNG download
   const handleDownloadCharacterSheet = useCallback(() => {
     showToast("Character sheet download started!", "success");
-
     const targetUrl = verifiedCharacterSheetUrl || ownedPurchase?.characterSheetDownloadUrl;
     if (targetUrl) {
       window.location.href = targetUrl;
       return;
     }
-
     const baseDl = verifiedDownloadUrl || ownedPurchase?.downloadUrl;
     if (baseDl) {
       const match = baseDl.match(/token=([^&]+)/);
@@ -221,7 +235,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     }
   }, [verifiedCharacterSheetUrl, ownedPurchase, verifiedDownloadUrl]);
 
-  // Google OAuth Sign-in handler
   const handleGoogleSignIn = async () => {
     try {
       setSigningIn(true);
@@ -232,10 +245,7 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
         provider: "google",
         options: {
           redirectTo,
-          queryParams: {
-            access_type: "offline",
-            prompt: "consent",
-          },
+          queryParams: { access_type: "offline", prompt: "consent" },
         },
       });
       if (error) {
@@ -248,7 +258,62 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     }
   };
 
-  // Direct 1-Click Paystack Checkout for Authenticated Customer
+  // Option A: Unlock with Credits
+  const handleUnlockWithCredits = async () => {
+    if (!isAuthenticated) {
+      await handleGoogleSignIn();
+      return;
+    }
+
+    setUnlockingCredits(true);
+    try {
+      const res = await fetch("/api/prompts/unlock-with-credits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: prompt.slug }),
+      });
+
+      const data = await res.json();
+
+      if (res.status === 409 || data.already_owned) {
+        await refreshSession();
+        setCreditConfirming(false);
+        showToast("You already own this prompt!", "info");
+        return;
+      }
+
+      if (res.status === 402 || data.insufficient_credits) {
+        setCreditConfirming(false);
+        setTopUpModalOpen(true);
+        showToast(data.error || "Insufficient credits.", "error");
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data.error || "Could not unlock prompt with credits.");
+      }
+
+      setVerifiedDownloadUrl(data.downloadUrl);
+      setVerifiedReference(data.reference);
+      if (data.promptContent) setVerifiedContent(data.promptContent);
+      if (data.characterSheetDownloadUrl) {
+        setVerifiedCharacterSheetUrl(data.characterSheetDownloadUrl);
+        setHasCharacterSheet(true);
+      } else if (data.hasCharacterSheet === false) {
+        setHasCharacterSheet(false);
+      }
+
+      setCreditConfirming(false);
+      await refreshSession();
+      showToast(`Unlocked with ${data.creditsSpent} credits!`, "success");
+    } catch (err: any) {
+      showToast(err.message || "Credit unlock failed", "error");
+    } finally {
+      setUnlockingCredits(false);
+    }
+  };
+
+  // Option B: Pay Directly via Paystack
   const handleBuyNow = async () => {
     if (!isAuthenticated) {
       showToast("Please sign in with your Google account to buy.", "info");
@@ -257,7 +322,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     }
 
     setLoading(true);
-
     try {
       const initRes = await fetch("/api/paystack/initialize", {
         method: "POST",
@@ -267,7 +331,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
 
       const initData = await initRes.json();
 
-      // DUPLICATE PURCHASE GUARD: If customer already purchased or owned this prompt
       if (initRes.status === 409 || initData.already_owned) {
         await refreshSession();
         showToast("You already own this prompt! Opening your prompt...", "success");
@@ -275,7 +338,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
       }
 
       if (initRes.status === 401 && initData.require_auth) {
-        showToast("Please sign in with Google to complete your purchase.", "info");
         await handleGoogleSignIn();
         return;
       }
@@ -301,49 +363,38 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
   const handleRedeemPromo = async (e: React.FormEvent) => {
     e.preventDefault();
     setPromoError(null);
-
     const cleanCode = promoCode.trim().toUpperCase();
     if (!cleanCode) {
       setPromoError("Please enter a promotional code.");
       return;
     }
-
     if (!isAuthenticated) {
-      showToast("Please sign in with Google to redeem this code.", "info");
       await handleGoogleSignIn();
       return;
     }
 
     setPromoLoading(true);
-
     try {
       const promoRes = await fetch("/api/promos/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: cleanCode,
-          slug: prompt.slug,
-        }),
+        body: JSON.stringify({ code: cleanCode, slug: prompt.slug }),
       });
 
       const promoData = await promoRes.json();
-
       if (promoRes.status === 409 || promoData.already_owned) {
         await refreshSession();
         setPromoModalOpen(false);
         showToast("You already own this prompt!", "info");
         return;
       }
-
       if (!promoRes.ok) {
         throw new Error(promoData.error || "Invalid or expired promotional code.");
       }
 
       setVerifiedDownloadUrl(promoData.downloadUrl);
       setVerifiedReference(promoData.reference);
-      if (promoData.promptContent) {
-        setVerifiedContent(promoData.promptContent);
-      }
+      if (promoData.promptContent) setVerifiedContent(promoData.promptContent);
       if (promoData.characterSheetDownloadUrl) {
         setVerifiedCharacterSheetUrl(promoData.characterSheetDownloadUrl);
         setHasCharacterSheet(true);
@@ -361,7 +412,6 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     }
   };
 
-  // State: Currently verifying Paystack return
   if (verifyingPayment) {
     return (
       <div className="rounded-2xl border border-line bg-card p-6 text-center shadow-xs">
@@ -372,25 +422,23 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     );
   }
 
-  // STATE A: Unlocked (Customer Owns This Prompt — via Google Auth, Paystack, Promo, or Legacy Claim)
+  // STATE A: Unlocked / Owned
   if (verifiedDownloadUrl || isPermanentlyOwned) {
     const effectiveDownload = verifiedDownloadUrl || ownedPurchase?.downloadUrl;
-    const effectiveSheet = verifiedCharacterSheetUrl || ownedPurchase?.characterSheetDownloadUrl;
-    const effectiveRef = verifiedReference || ownedPurchase?.reference || "Verified Customer Access";
     const effectiveHasSheet = hasCharacterSheet || Boolean(ownedPurchase?.hasCharacterSheet);
+    const effectiveRef = verifiedReference || ownedPurchase?.reference || "Verified Customer Access";
 
     return (
       <div className="rounded-2xl border border-emerald-500/30 bg-card p-6 shadow-xs">
-        {/* Verification Badge */}
         <div className="flex items-center justify-between border-b border-line/60 pb-3.5">
           <div className="flex items-center gap-2">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">
               ✓
             </span>
-            <span className="font-serif text-lg font-semibold text-ink">Purchased — Open Prompt</span>
+            <span className="font-serif text-lg font-semibold text-ink">Unlocked — Open Prompt</span>
           </div>
           <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-            Permanent Ownership Verified
+            Owned
           </span>
         </div>
 
@@ -403,28 +451,25 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
           )}
         </p>
 
-        {/* Actions: Copy Prompt, Download TXT, and optional Download Character Sheet */}
         {effectiveHasSheet ? (
           <div className="mt-4 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => handleCopyPrompt(activeContent || "")}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-3 py-2.5 text-xs font-semibold text-paper shadow-xs transition hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-3 py-2.5 text-xs font-semibold text-paper shadow-xs transition hover:bg-accent-hover cursor-pointer"
               >
                 <span>{copied ? "✓ Copied!" : "📋 Copy Prompt"}</span>
               </button>
-
               <button
                 onClick={() => handleDownloadTxt(effectiveDownload)}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-line bg-subtle px-3 py-2.5 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-line bg-subtle px-3 py-2.5 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent cursor-pointer"
               >
                 <span>📥 Download TXT</span>
               </button>
             </div>
-
             <button
               onClick={handleDownloadCharacterSheet}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-purple-300/80 bg-purple-50/80 px-4 py-2.5 text-xs font-semibold text-purple-900 transition hover:bg-purple-100 dark:border-purple-800/60 dark:bg-purple-950/40 dark:text-purple-200 dark:hover:bg-purple-900/50 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-purple-300/80 bg-purple-50/80 px-4 py-2.5 text-xs font-semibold text-purple-900 transition hover:bg-purple-100 dark:border-purple-800/60 dark:bg-purple-950/40 dark:text-purple-200 cursor-pointer"
             >
               <span>🖼️ Download Character Sheet (.png)</span>
             </button>
@@ -433,28 +478,26 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <button
               onClick={() => handleCopyPrompt(activeContent || "")}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-3 text-xs font-semibold text-paper shadow-xs transition hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-3 text-xs font-semibold text-paper shadow-xs transition hover:bg-accent-hover cursor-pointer"
             >
               <span>{copied ? "✓ Copied!" : "📋 Copy Prompt"}</span>
             </button>
-
             <button
               onClick={() => handleDownloadTxt(effectiveDownload)}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-line bg-subtle px-4 py-3 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-line bg-subtle px-4 py-3 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent cursor-pointer"
             >
               <span>📥 Download TXT</span>
             </button>
           </div>
         )}
 
-        {/* Unlocked Prompt Text Viewer */}
         {activeContent && (
           <div className="mt-4 rounded-xl border border-line bg-subtle/50 p-3.5">
             <div className="flex items-center justify-between text-[11px] font-medium text-mute pb-2 border-b border-line/40">
               <span>Full Prompt Directives</span>
               <button
                 onClick={() => handleCopyPrompt(activeContent)}
-                className="text-accent hover:underline font-semibold"
+                className="text-accent hover:underline font-semibold cursor-pointer"
               >
                 {copied ? "Copied!" : "Copy"}
               </button>
@@ -473,7 +516,7 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
     );
   }
 
-  // STATE B: Free Prompt (Immediate Access to Both Copy and Download)
+  // STATE B: Free Prompt
   if (prompt.is_free) {
     return (
       <div className="rounded-2xl border border-line bg-card p-6 shadow-xs">
@@ -484,34 +527,32 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
           </span>
         </div>
         <p className="mt-1.5 text-xs text-mute">
-          Free prompt. Copy directly to your clipboard or download as a TXT file.
+          Free prompt. Copy directly to your clipboard or download as a TXT file without credit deductions.
         </p>
 
-        {/* Dual Action Buttons: Copy Prompt & Download TXT */}
         <div className="mt-5 grid grid-cols-2 gap-2.5">
           <button
             onClick={() => handleCopyPrompt(activeContent || "")}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-3 text-xs font-semibold text-white shadow-md shadow-accent/20 transition-all hover:bg-accent-hover hover:shadow-lg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none cursor-pointer"
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-3 text-xs font-semibold text-white shadow-md shadow-accent/20 transition-all hover:bg-accent-hover cursor-pointer"
           >
             <span>{copied ? "✓ Copied!" : "📋 Copy Prompt"}</span>
           </button>
 
           <button
             onClick={() => handleDownloadTxt()}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-line bg-subtle px-4 py-3 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-line bg-subtle px-4 py-3 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent cursor-pointer"
           >
             <span>📥 Download TXT</span>
           </button>
         </div>
 
-        {/* Free Prompt Text Preview Card */}
         {activeContent && (
           <div className="mt-4 rounded-xl border border-line bg-subtle/50 p-3.5">
             <div className="flex items-center justify-between text-[11px] font-medium text-mute pb-2 border-b border-line/40">
               <span>Prompt Preview</span>
               <button
                 onClick={() => handleCopyPrompt(activeContent)}
-                className="text-accent hover:underline font-semibold"
+                className="text-accent hover:underline font-semibold cursor-pointer"
               >
                 {copied ? "Copied!" : "Copy"}
               </button>
@@ -523,24 +564,46 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
         )}
 
         <div className="mt-5 border-t border-line/60 pt-4 text-xs text-mute space-y-2">
-          <p className="flex items-center gap-2">
-            <span className="text-accent">✓</span> Tested with {modelName}
-          </p>
-          <p className="flex items-center gap-2">
-            <span className="text-accent">✓</span> No account or registration needed
-          </p>
-          <p className="flex items-center gap-2">
-            <span className="text-accent">✓</span> Instant .txt file deliverable
-          </p>
+          <p className="flex items-center gap-2"><span className="text-accent">✓</span> Tested with {modelName}</p>
+          <p className="flex items-center gap-2"><span className="text-accent">✓</span> No account or credits needed</p>
+          <p className="flex items-center gap-2"><span className="text-accent">✓</span> Instant .txt file deliverable</p>
         </div>
       </div>
     );
   }
 
-  // STATE C: Locked Premium Prompt (Before Purchase)
+  // Early Access Pro Gate
+  if (prompt.early_access_pro && !hasActiveProAccess) {
+    return (
+      <div className="rounded-2xl border border-purple-500/30 bg-card p-6 shadow-xs space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <span className="rounded-full bg-purple-500/15 border border-purple-500/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300">
+              SceneCue Pro Early Access
+            </span>
+            <h3 className="mt-2 font-serif text-2xl font-semibold text-ink">
+              Pro Early Release
+            </h3>
+          </div>
+        </div>
+        <p className="text-xs leading-relaxed text-mute">
+          This new prompt is currently reserved for <strong>SceneCue Pro</strong> members. Upgrade to SceneCue Pro to get 75 monthly credits and immediate early access.
+        </p>
+        <Link
+          href="/pricing"
+          className="flex min-h-[46px] w-full items-center justify-center rounded-full bg-accent px-5 py-3 text-sm font-semibold text-white shadow-md shadow-accent/20 hover:bg-accent-hover transition"
+        >
+          Upgrade to SceneCue Pro — ₦4,999/mo →
+        </Link>
+      </div>
+    );
+  }
+
+  // STATE C: Locked Premium Prompt (Option A: Credits + Option B: Pay Directly)
   return (
-    <div>
+    <div className="space-y-4">
       <div className="rounded-2xl border border-line bg-card p-6 shadow-xs">
+        {/* Price Header */}
         <div className="flex items-start justify-between gap-4">
           <PriceDisplay
             priceKobo={prompt.price_kobo}
@@ -548,62 +611,120 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
             variant="checkout"
             showDisclaimer
           />
-          <span className="rounded-full bg-ink/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-ink dark:bg-white/10 dark:text-paper shrink-0 mt-1">
-            Premium Scene
-          </span>
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <span className="rounded-full bg-ink/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-ink dark:bg-white/10 dark:text-paper">
+              Premium Scene
+            </span>
+            {creditCost > 0 && (
+              <span className="rounded-full bg-accent/15 border border-accent/25 px-2.5 py-0.5 text-[11px] font-bold text-accent">
+                {creditCost} Credits
+              </span>
+            )}
+          </div>
         </div>
         <p className="mt-1.5 text-xs text-mute">
-          Buy once. Permanent access across devices with instant clipboard copy & TXT download.
+          Unlock with SceneCue credits or pay once directly via Paystack for permanent access.
         </p>
 
         {isAuthenticated && user ? (
-          /* AUTHENTICATED: Display Google Account Pill & 1-Click Buy Button */
-          <div className="mt-5 space-y-3">
-            <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-line/80 bg-subtle/60 p-3 sm:p-3.5">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    className="h-8 w-8 rounded-full border border-line object-cover shrink-0"
-                  />
-                ) : (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-bold text-white shrink-0">
-                    {user.name?.[0]?.toUpperCase() || "U"}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-ink">{user.name}</p>
-                  <p className="truncate text-[11px] text-mute">{user.email}</p>
+          <div className="mt-5 space-y-4">
+            {/* OPTION A: UNLOCK WITH CREDITS */}
+            {creditCost > 0 && (
+              <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-ink">Option A: Unlock with Credits</span>
+                  <span className="font-mono font-bold text-accent">{creditCost} credits</span>
                 </div>
+
+                <div className="rounded-xl border border-line/70 bg-card/80 p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-mute">Your available balance</span>
+                    <span className="font-semibold text-ink">{availableCredits} credits</span>
+                  </div>
+                  {hasEnoughCredits ? (
+                    <div className="flex items-center justify-between">
+                      <span className="text-mute">Balance after unlock</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        {remainingAfterUnlock} credits
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between text-amber-700 dark:text-amber-300">
+                      <span>Shortage</span>
+                      <span className="font-semibold">Need {shortage} more credit{shortage === 1 ? "" : "s"}</span>
+                    </div>
+                  )}
+                </div>
+
+                {hasEnoughCredits ? (
+                  creditConfirming ? (
+                    <div className="space-y-2">
+                      <p className="text-[11px] text-ink font-medium">
+                        Confirm deducting <strong>{creditCost} credits</strong> for permanent access?
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={handleUnlockWithCredits}
+                          disabled={unlockingCredits}
+                          className="min-h-[42px] rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover transition disabled:opacity-50 cursor-pointer"
+                        >
+                          {unlockingCredits ? "Unlocking..." : `Confirm (${creditCost} cr)`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCreditConfirming(false)}
+                          disabled={unlockingCredits}
+                          className="min-h-[42px] rounded-full border border-line bg-card px-4 py-2 text-xs font-medium text-mute hover:text-ink transition cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setCreditConfirming(true)}
+                      className="w-full min-h-[44px] rounded-full bg-accent px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-accent-hover transition cursor-pointer"
+                    >
+                      Unlock with {creditCost} Credits
+                    </button>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setTopUpModalOpen(true)}
+                    className="w-full min-h-[44px] rounded-full border border-accent bg-card px-4 py-2.5 text-xs font-semibold text-accent hover:bg-accent hover:text-white transition cursor-pointer"
+                  >
+                    Top Up {Math.max(5, shortage)} Credits to Unlock →
+                  </button>
+                )}
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 sm:px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 shrink-0">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Google Verified
-              </span>
+            )}
+
+            {/* OPTION B: PAY DIRECTLY VIA PAYSTACK */}
+            <div className="rounded-2xl border border-line bg-subtle/40 p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-ink">Option B: Pay Directly</span>
+                <span className="font-semibold text-ink">{naira(prompt.price_kobo)}</span>
+              </div>
+
+              <button
+                onClick={handleBuyNow}
+                disabled={loading}
+                className="w-full min-h-[44px] rounded-full border border-line bg-card hover:border-accent hover:text-accent text-ink px-5 py-2.5 text-xs font-semibold shadow-2xs transition disabled:opacity-60 cursor-pointer"
+              >
+                {loading
+                  ? "Connecting to Paystack..."
+                  : `Buy Directly with Paystack (${naira(prompt.price_kobo)})`}
+              </button>
+
+              <p className="text-center text-[10px] text-mute leading-tight">
+                Signed in as <strong className="text-ink">{user.email}</strong>. Subject to our{" "}
+                <Link href="/terms" className="underline hover:text-ink">Terms</Link> &{" "}
+                <Link href="/privacy" className="underline hover:text-ink">Privacy Policy</Link>.
+              </p>
             </div>
-
-            <button
-              onClick={handleBuyNow}
-              disabled={loading}
-              className="w-full min-h-[48px] rounded-full bg-accent hover:bg-accent-hover text-white px-5 py-3.5 text-sm font-semibold shadow-md shadow-accent/20 transition-all hover:shadow-lg hover:-translate-y-0.5 disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none cursor-pointer"
-            >
-              {loading
-                ? "Connecting to Paystack..."
-                : `Buy and download (${naira(prompt.price_kobo)})`}
-            </button>
-
-            <p className="text-center text-[10px] text-mute leading-tight">
-              One-time payment via Paystack. Subject to our{" "}
-              <Link href="/terms" className="underline hover:text-ink">
-                Terms of Service
-              </Link>{" "}
-              and{" "}
-              <Link href="/privacy" className="underline hover:text-ink">
-                Privacy Policy
-              </Link>
-              .
-            </p>
 
             <div className="text-center pt-1">
               <button
@@ -613,99 +734,63 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
                   setPromoError(null);
                   setPromoCode("");
                 }}
-                className="text-xs text-mute hover:text-ink transition underline py-1"
+                className="text-xs text-mute hover:text-ink transition underline py-1 cursor-pointer"
               >
                 Have a promotional access code?
               </button>
             </div>
           </div>
         ) : (
-          /* UNAUTHENTICATED: Require Google Sign In Before Purchase */
+          /* UNAUTHENTICATED */
           <div className="mt-5 space-y-3">
             <button
               type="button"
               onClick={handleGoogleSignIn}
               disabled={signingIn}
-              className="w-full min-h-[48px] flex items-center justify-center gap-3 rounded-full border border-line bg-canvas hover:bg-subtle px-5 py-3.5 text-sm font-semibold text-ink shadow-xs transition hover:border-accent disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="w-full min-h-[48px] flex items-center justify-center gap-3 rounded-full bg-accent hover:bg-accent-hover px-5 py-3.5 text-sm font-semibold text-white shadow-md shadow-accent/20 transition disabled:opacity-60 cursor-pointer"
             >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <span>{signingIn ? "Connecting to Google..." : "Sign in with Google to Buy"}</span>
+              <span>{signingIn ? "Connecting to Google..." : "Sign in with Google to Unlock or Buy"}</span>
             </button>
             <p className="text-center text-[11px] text-mute leading-snug">
-              Sign in with Google to associate permanent prompt ownership across your devices. By continuing, you agree to our{" "}
-              <Link href="/terms" className="underline hover:text-ink">
-                Terms
-              </Link>{" "}
-              and{" "}
-              <Link href="/privacy" className="underline hover:text-ink">
-                Privacy Policy
-              </Link>
-              .
+              Sign in with Google to unlock with SceneCue credits ({creditCost} cr) or buy directly ({naira(prompt.price_kobo)}).
             </p>
-
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                className="text-xs text-mute hover:text-ink transition underline py-1"
-              >
-                Have a promotional code? Sign in to redeem
-              </button>
-            </div>
           </div>
         )}
 
         <div className="mt-5 border-t border-line/60 pt-4 text-xs text-mute space-y-2">
-          <p className="flex items-center gap-2">
-            <span className="text-accent">✓</span> Tested with {modelName}
-          </p>
+          <p className="flex items-center gap-2"><span className="text-accent">✓</span> Tested with {modelName}</p>
           {prompt.has_character_sheet && (
             <p className="flex items-center gap-2 font-medium text-purple-700 dark:text-purple-300">
               <span className="text-purple-600 dark:text-purple-400">✓</span> Includes downloadable PNG Character Sheet
             </p>
           )}
-          <p className="flex items-center gap-2">
-            <span className="text-accent">✓</span> Permanent ownership — never pay twice
-          </p>
-          <p className="flex items-center gap-2">
-            <span className="text-accent">✓</span> Copy to clipboard + .txt deliverable
-          </p>
-        </div>
-
-        {/* WhatsApp Channel Promo Callout */}
-        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 text-[11px] text-mute">
-          Looking for a free access code?{" "}
-          <a
-            href="https://whatsapp.com/channel/0029VbDpgRLAjPXDYj9DmP04"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-0.5"
-          >
-            Follow our WhatsApp Channel
-            <span className="text-[9px]">↗</span>
-          </a>{" "}
-          for giveaways.
+          <p className="flex items-center gap-2"><span className="text-accent">✓</span> Permanent ownership — never pay twice</p>
+          <p className="flex items-center gap-2"><span className="text-accent">✓</span> Copy to clipboard + .txt deliverable</p>
         </div>
       </div>
 
-      {/* Promotional Access Code Modal (Clean & Simple) */}
+      {/* Top-Up Credits Modal returning directly to this prompt */}
+      {topUpModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="relative w-full max-w-lg my-8">
+            <button
+              onClick={() => setTopUpModalOpen(false)}
+              className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-line bg-subtle text-xs text-mute hover:text-ink cursor-pointer"
+              aria-label="Close top-up modal"
+            >
+              ✕
+            </button>
+            <CreditPurchaseWidget
+              initialQuantity={Math.max(5, shortage)}
+              returnPath={`/prompts/${prompt.slug}`}
+              compact
+              onSuccess={() => setTopUpModalOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Promotional Access Code Modal */}
       {promoModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div className="relative w-full max-w-md rounded-2xl sm:rounded-3xl border border-line bg-card p-5 sm:p-7 shadow-2xl">
@@ -714,12 +799,11 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
                 setPromoModalOpen(false);
                 setPromoError(null);
               }}
-              className="absolute right-4 sm:right-5 top-4 sm:top-5 flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-full border border-line bg-subtle text-xs text-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="absolute right-4 sm:right-5 top-4 sm:top-5 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-subtle text-xs text-mute hover:text-ink cursor-pointer"
               aria-label="Close modal"
             >
               ✕
             </button>
-
             <span className="text-xs font-semibold uppercase tracking-wider text-accent">
               Promotional Access
             </span>
@@ -727,13 +811,11 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
             <p className="mt-1.5 text-xs text-mute">
               {prompt.title} — Unlocks permanently to <strong className="text-ink">{user?.email}</strong>.
             </p>
-
             {promoError && (
               <div className="mt-4 rounded-xl border border-red-300 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-700 dark:text-red-300">
                 {promoError}
               </div>
             )}
-
             <form onSubmit={handleRedeemPromo} className="mt-5 space-y-4">
               <div>
                 <label className="block text-xs font-medium uppercase tracking-wider text-mute">
@@ -748,11 +830,10 @@ export default function PromptCheckout({ prompt, initialContent }: PromptCheckou
                   className="mt-1.5 w-full rounded-xl border border-line bg-subtle px-4 py-3 text-base sm:text-sm font-mono uppercase text-ink outline-none transition focus:border-accent"
                 />
               </div>
-
               <button
                 type="submit"
                 disabled={promoLoading}
-                className="w-full min-h-[48px] rounded-full bg-accent px-5 py-3.5 text-sm font-semibold text-paper shadow-xs transition hover:bg-accent-hover disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="w-full min-h-[48px] rounded-full bg-accent px-5 py-3.5 text-sm font-semibold text-paper shadow-xs transition hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
               >
                 {promoLoading ? "Redeeming..." : "Redeem Code & Unlock Prompt"}
               </button>

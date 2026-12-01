@@ -112,6 +112,29 @@ export default function MobileMenu() {
         </Link>
 
         <Link
+          href="/collections"
+          onClick={closeMenu}
+          className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span>Collections</span>
+          <span className="text-xs text-mute">Curated Packs</span>
+        </Link>
+
+        <Link
+          href="/pricing"
+          onClick={closeMenu}
+          className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span className="flex items-center gap-2">
+            <span>Pricing & Credits</span>
+            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">
+              Pro
+            </span>
+          </span>
+          <span className="text-xs text-mute">→</span>
+        </Link>
+
+        <Link
           href="/where-to-use"
           onClick={closeMenu}
           className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
