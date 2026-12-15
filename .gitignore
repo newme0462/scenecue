@@ -11,3 +11,14 @@ dola-ai/
 scratch/
 supabase/.temp/
 *.log
+
+
+# Generated TypeScript build state
+*.tsbuildinfo
+
+# Local database exports
+/exports/
+/db-dumps/
+*.dump
+*.dump.gz
+*.backup

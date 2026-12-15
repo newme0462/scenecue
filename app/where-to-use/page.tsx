@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import PlatformDirectory from "@/components/PlatformDirectory";
+import { getActiveAITools } from "@/lib/marketplace";
 import { getCanonicalUrl } from "@/lib/urls";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Where to Use Your Prompts — SceneCue AI Video Directory",
@@ -35,7 +38,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function WhereToUsePage() {
+export default async function WhereToUsePage() {
+  const dbTools = await getActiveAITools();
+  const whereToUseTools = dbTools.filter((t) => t.show_in_where_to_use);
   const steps = [
     {
       step: "01",
@@ -133,16 +138,25 @@ export default function WhereToUsePage() {
 
       {/* Searchable Platform Directory Component */}
       <section className="my-10 sm:my-14">
-        <div className="mb-6">
-          <span className="text-xs font-semibold uppercase tracking-wider text-accent">
-            Verified Directory
-          </span>
-          <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-semibold text-ink">
-            Explore AI Video Tools & Model Availability
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-mute">
-            Search platforms by name, filter by supported video foundation models, and review free credit options.
-          </p>
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-accent">
+              Curated Platform Directory
+            </span>
+            <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-semibold text-ink">
+              Explore AI Video Tools &amp; Model Availability
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-mute">
+              Search platforms by name, filter by supported video foundation models, and review free credit options.
+            </p>
+          </div>
+          <Link
+            href="/ai-tools"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-4 py-2 text-xs font-semibold text-ink hover:border-accent hover:text-accent transition shrink-0 self-start sm:self-auto"
+          >
+            <span>Explore AI Tools</span>
+            <span>→</span>
+          </Link>
         </div>
 
         <Suspense
@@ -152,7 +166,7 @@ export default function WhereToUsePage() {
             </div>
           }
         >
-          <PlatformDirectory />
+          <PlatformDirectory dynamicTools={whereToUseTools} />
         </Suspense>
       </section>
 

@@ -158,6 +158,56 @@ export async function POST(req: NextRequest) {
         return new NextResponse("Credit purchase webhook processed", { status: 200 });
       }
 
+      // A2. Agent Skill One-Time Purchase Fulfillment
+      if (purpose === "agent_skill_purchase") {
+        const { data: order } = await adminClient
+          .from("agent_skill_purchases")
+          .select("*")
+          .eq("paystack_reference", reference)
+          .maybeSingle();
+
+        const userId = order?.user_id || metadata.user_id;
+        const skillId = order?.skill_id || metadata.skill_id;
+
+        if (userId && skillId) {
+          const { data: skill } = await adminClient
+            .from("agent_skills")
+            .select("id, price_kobo")
+            .eq("id", skillId)
+            .maybeSingle();
+
+          const expectedAmount = order?.amount_kobo ?? skill?.price_kobo ?? 0;
+          if (skill && amountKobo >= expectedAmount && order?.payment_status !== "paid") {
+            const nowIso = new Date().toISOString();
+            if (order) {
+              await adminClient
+                .from("agent_skill_purchases")
+                .update({
+                  payment_status: "paid",
+                  paid_at: data.paid_at || nowIso,
+                  granted_at: nowIso,
+                  updated_at: nowIso,
+                })
+                .eq("id", order.id)
+                .neq("payment_status", "paid");
+            } else if (customerEmail) {
+              await adminClient.from("agent_skill_purchases").insert({
+                user_id: userId,
+                skill_id: skillId,
+                buyer_email: customerEmail,
+                paystack_reference: reference,
+                amount_kobo: amountKobo,
+                currency: "NGN",
+                payment_status: "paid",
+                paid_at: data.paid_at || nowIso,
+                granted_at: nowIso,
+              });
+            }
+          }
+        }
+        return new NextResponse("Agent skill purchase webhook processed", { status: 200 });
+      }
+
       // B. Collection Purchase Fulfillment
       if (purpose === "collection_purchase") {
         const { data: order } = await adminClient

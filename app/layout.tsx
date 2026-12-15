@@ -12,7 +12,9 @@ import WhereToUseIntroPopup from "@/components/WhereToUseIntroPopup";
 import HowToUseButton from "@/components/HowToUseButton";
 import UserNav from "@/components/UserNav";
 import MobileMenu from "@/components/MobileMenu";
+import SeasonalSnowfall from "@/components/SeasonalSnowfall";
 import { CustomerProvider } from "@/components/CustomerContext";
+import { getActiveSeasonalTheme } from "@/lib/seasonal";
 import { OFFICIAL_CANONICAL_ORIGIN } from "@/lib/urls";
 import "./globals.css";
 
@@ -21,12 +23,19 @@ const sans = DM_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(OFFICIAL_CANONICAL_ORIGIN),
-  title: "SceneCue — AI Animation & Cinematic Prompt Library | DicksonGrafiks Academy",
+  title: {
+    default: "SceneCue — Your Next Animation Starts Here",
+    template: "%s | SceneCue",
+  },
   description:
-    "SceneCue: Watch the scene. Get the prompt. An Africa-born, globally accessible AI animation & cinematic prompt library. Bring your imagination to life with AI animation.",
+    "Discover inspiring AI animation ideas, professional prompts, powerful agent skills, premium characters, cinematic backgrounds and curated AI animation tools.",
   keywords: [
     "SceneCue",
+    "AI animation",
     "AI animation prompts",
+    "AI agent skills",
+    "AI animation asset store",
+    "AI video tools",
     "animated storytelling",
     "Seedance animation prompts",
     "3D animation AI",
@@ -55,7 +64,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const seasonalTheme = await getActiveSeasonalTheme();
+
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
@@ -86,31 +97,36 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen flex flex-col justify-between selection:bg-accent selection:text-white">
         <CustomerProvider>
+          <SeasonalSnowfall
+            enabled={Boolean(seasonalTheme?.enable_snowfall)}
+            intensity={seasonalTheme?.decoration_intensity || "subtle"}
+          />
           {/* Header Navigation */}
-          <header id="site-header" className="sticky top-0 z-50 border-b border-line bg-canvas/80 backdrop-blur-xl transition-all duration-200">
+          <header id="site-header" className="sticky top-0 z-50 border-b border-line bg-canvas/85 backdrop-blur-xl transition-all duration-200">
             <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5">
-              <Logo className="h-7 sm:h-8 md:h-9" />
+              <Logo
+                className="h-7 sm:h-8 md:h-9"
+                showSantaHat={Boolean(seasonalTheme?.show_santa_hat)}
+                customLogoUrl={seasonalTheme?.logo_url}
+              />
 
-              <nav className="flex items-center gap-2 sm:gap-4 md:gap-5 text-sm font-medium">
-                <Link href="/#browse" className="text-mute hover:text-ink transition hidden sm:inline-block">
-                  Explore Prompts
+              <nav className="flex items-center gap-2 sm:gap-3.5 md:gap-5 text-sm font-medium">
+                <Link href="/#browse" className="text-mute hover:text-ink transition hidden md:inline-block">
+                  Explore Animations
+                </Link>
+                <Link href="/agent-skills" className="text-mute hover:text-ink transition hidden md:inline-block">
+                  Agent Skills
+                </Link>
+                <Link href="/assets" className="text-mute hover:text-ink transition hidden lg:inline-block">
+                  Asset Store
+                </Link>
+                <Link href="/ai-tools" className="text-mute hover:text-ink transition hidden lg:inline-block">
+                  AI Tools
                 </Link>
                 <Link href="/pricing" className="text-mute hover:text-ink transition hidden sm:inline-block">
                   Pricing
                 </Link>
-                <Link href="/where-to-use" className="text-mute hover:text-ink transition hidden lg:inline-block">
-                  Where to Use
-                </Link>
-                <Link href="/#faq" className="text-mute hover:text-ink transition hidden lg:inline-block">
-                  FAQ
-                </Link>
-                <Link href="/my-purchases" className="text-xs text-mute hover:text-ink transition hidden xl:inline-block">
-                  My Library
-                </Link>
                 <UserNav />
-                <div className="hidden sm:inline-block">
-                  <HowToUseButton variant="nav" />
-                </div>
                 <ThemeToggle />
                 <MobileMenu />
               </nav>
@@ -126,13 +142,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="grid gap-10 md:grid-cols-12 md:gap-8 pb-10 border-b border-line/60">
                 {/* Brand & Mission */}
                 <div className="md:col-span-5 max-w-sm">
-                  <Logo className="h-7 sm:h-8" />
+                  <Logo
+                    className="h-7 sm:h-8"
+                    showSantaHat={Boolean(seasonalTheme?.show_santa_hat)}
+                    customLogoUrl={seasonalTheme?.logo_url}
+                  />
                   <p className="mt-2.5 text-xs font-semibold text-accent tracking-wide">
-                    Watch the scene. Get the prompt.
+                    The Creative Hub for AI Animation — Discover. Imagine. Animate.
                   </p>
                   <p className="mt-1.5 text-xs text-mute leading-relaxed">
-                    The Africa-born, globally accessible AI animation & cinematic prompt library.
-                    Production-tested prompts calibrated for animators, creators, and studios worldwide.
+                    Discover inspiring animation ideas, expertly crafted prompts, powerful agent skills,
+                    characters, backgrounds, and curated AI animation tools.
                   </p>
                   <p className="mt-3 text-[11px] font-semibold tracking-wider uppercase text-mute">
                     Made in Africa. Created for the world.
@@ -174,18 +194,28 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   </div>
                 </div>
 
-                {/* Column 1: Prompt Library */}
+                {/* Column 1: Creative Hub */}
                 <div className="md:col-span-2 space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-ink">Library</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink">Creative Hub</p>
                   <ul className="space-y-2 text-xs text-mute">
                     <li>
                       <Link href="/#browse" className="hover:text-ink transition">
-                        Explore Prompts
+                        Explore Animations
                       </Link>
                     </li>
                     <li>
-                      <Link href="/pricing" className="hover:text-ink transition">
-                        Pricing & Credits
+                      <Link href="/agent-skills" className="hover:text-ink transition">
+                        Agent Skills
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/assets" className="hover:text-ink transition">
+                        Asset Store
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/ai-tools" className="hover:text-ink transition">
+                        AI Tools
                       </Link>
                     </li>
                     <li>
@@ -194,13 +224,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                       </Link>
                     </li>
                     <li>
-                      <Link href="/#categories" className="hover:text-ink transition">
-                        Categories
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/#how-it-works" className="hover:text-ink transition">
-                        How It Works
+                      <Link href="/pricing" className="hover:text-ink transition">
+                        Pricing & Credits
                       </Link>
                     </li>
                   </ul>

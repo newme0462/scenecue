@@ -159,8 +159,8 @@ export async function getAdminUser() {
       return user;
     }
 
-    // Check 2: User app_metadata role
-    if (user.app_metadata?.role === "admin" || user.user_metadata?.role === "admin") {
+    // Check 2: User app_metadata role (server-managed only; never trust user_metadata)
+    if (user.app_metadata?.role === "admin") {
       return user;
     }
 
@@ -176,12 +176,6 @@ export async function getAdminUser() {
       if (adminRecord) {
         return user;
       }
-    }
-
-    // If no admin emails configured and user is signed in to this Supabase project,
-    // allow if they have an active session (e.g. approved administrator created in Supabase)
-    if (adminEmails.length === 0 && user.aud === "authenticated") {
-      return user;
     }
 
     return null;

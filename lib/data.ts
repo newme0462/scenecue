@@ -23,6 +23,10 @@ export type Prompt = {
   character_sheet_url?: string | null;
   downloads_count?: number;
   engagement_count?: number;
+  genre?: string | null;
+  duration_seconds?: number | null;
+  aspect_ratio?: string | null;
+  is_seasonal_featured?: boolean;
   created_at?: string;
   content?: string;
 };

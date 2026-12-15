@@ -11,6 +11,7 @@ import {
   type AccessTier,
   type GenerationType,
 } from "@/lib/platforms-data";
+import type { AIToolRecord } from "@/lib/marketplace";
 
 function PlatformLogo({
   src,
@@ -51,9 +52,39 @@ function PlatformLogo({
   );
 }
 
-export default function PlatformDirectory() {
+export default function PlatformDirectory({ dynamicTools }: { dynamicTools?: AIToolRecord[] }) {
   const searchParams = useSearchParams();
   const initialModelParam = searchParams.get("model");
+
+  const platformsList: AIPlatform[] = useMemo(() => {
+    if (!dynamicTools || dynamicTools.length === 0) return AI_PLATFORMS;
+    return dynamicTools.map((t) => ({
+      id: t.slug,
+      name: t.name,
+      url: t.website_url,
+      category: (t.where_to_use_category as AIPlatform["category"]) || "Multi-Model Aggregator",
+      shortDescription: t.short_description,
+      whatYouCanDo: t.what_you_can_do || undefined,
+      logoSrc: t.logo_url || "",
+      logoAlt: `${t.name} logo`,
+      fallbackInitials: t.fallback_initials || t.name.slice(0, 2).toUpperCase(),
+      accessTiers: t.pricing_tier === "free" ? ["free"] : t.pricing_tier === "paid" ? ["paid"] : ["free", "paid"],
+      freeTierDetails: t.free_tier_details || "",
+      paidTierDetails: t.paid_tier_details || undefined,
+      generationTypes: (t.capabilities as GenerationType[])?.length
+        ? (t.capabilities.filter((c) => ["Text-to-Video", "Image-to-Video", "Reference-to-Video"].includes(c)) as GenerationType[])
+        : ["Text-to-Video"],
+      models: (t.supported_models || []).map((m) => ({
+        name: m.name,
+        status: (m.status as ModelStatus) || "Confirmed on platform",
+        notes: m.notes,
+        aliases: m.aliases,
+      })),
+      modelAvailabilityNotes: t.limitations || "",
+      verificationDate: t.last_verified_at,
+      officialDocumentationUrl: t.website_url,
+    }));
+  }, [dynamicTools]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedModel, setSelectedModel] = useState("All Models");
@@ -78,7 +109,7 @@ export default function PlatformDirectory() {
   const filteredPlatforms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    return AI_PLATFORMS.filter((platform) => {
+    return platformsList.filter((platform) => {
       // 1. Filter by Model Chip Selection
       if (selectedModel !== "All Models") {
         const targetModelLower = selectedModel.toLowerCase();
@@ -144,7 +175,7 @@ export default function PlatformDirectory() {
 
       return true;
     });
-  }, [searchQuery, selectedModel, selectedAccessTier, selectedGenType]);
+  }, [platformsList, searchQuery, selectedModel, selectedAccessTier, selectedGenType]);
 
   const resetAllFilters = () => {
     setSearchQuery("");

@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error?.message || "Invalid login credentials" }, { status: 401 });
     }
 
-    // Verify admin privileges
+    // Verify admin privileges strictly via ADMIN_EMAILS, app_metadata, or public.admin_users
     const adminEmailsEnv = process.env.ADMIN_EMAILS || "";
     const adminEmails = adminEmailsEnv
       .split(",")
@@ -28,10 +28,23 @@ export async function POST(req: NextRequest) {
 
     const userEmail = data.user.email?.toLowerCase() || "";
     const isExplicitAdmin = adminEmails.includes(userEmail);
-    const hasAdminRole = data.user.app_metadata?.role === "admin" || data.user.user_metadata?.role === "admin";
+    const hasAdminRole = data.user.app_metadata?.role === "admin";
 
-    // If admin emails are configured and this user is not in the list, forbid
-    if (adminEmails.length > 0 && !isExplicitAdmin && !hasAdminRole) {
+    let inAdminUsersTable = false;
+    if (!isExplicitAdmin && !hasAdminRole) {
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const adminClient = createAdminClient();
+      if (adminClient) {
+        const { data: adminRecord } = await adminClient
+          .from("admin_users")
+          .select("user_id")
+          .eq("user_id", data.user.id)
+          .maybeSingle();
+        inAdminUsersTable = Boolean(adminRecord);
+      }
+    }
+
+    if (!isExplicitAdmin && !hasAdminRole && !inAdminUsersTable) {
       await supabase.auth.signOut();
       return NextResponse.json({ error: "Access denied: Account is not an authorized administrator." }, { status: 403 });
     }

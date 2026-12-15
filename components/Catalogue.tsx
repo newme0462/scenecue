@@ -14,7 +14,11 @@ export default function Catalogue({ prompts }: CatalogueProps) {
   const [selectedModel, setSelectedModel] = useState("All");
   const [selectedCat, setSelectedCat] = useState("All");
   const [selectedAccess, setSelectedAccess] = useState<"All" | "Free" | "Premium">("All");
+  const [selectedGenre, setSelectedGenre] = useState("All");
+  const [selectedAspectRatio, setSelectedAspectRatio] = useState("All");
+  const [selectedDuration, setSelectedDuration] = useState("All");
   const [discoveryMode, setDiscoveryMode] = useState<"recent" | "popular">("recent");
+  const [visibleCount, setVisibleCount] = useState(24);
 
   // Extract distinct AI models dynamically from available prompts
   const models = useMemo(() => {
@@ -30,6 +34,19 @@ export default function Catalogue({ prompts }: CatalogueProps) {
     return ["All", ...unique];
   }, [prompts]);
 
+  // Extract optional metadata only if populated in dataset (never fabricate)
+  const genres = useMemo(() => {
+    const unique = Array.from(new Set(prompts.map((p) => p.genre).filter((g): g is string => Boolean(g && g.trim()))));
+    return unique.length > 0 ? ["All", ...unique] : [];
+  }, [prompts]);
+
+  const aspectRatios = useMemo(() => {
+    const unique = Array.from(new Set(prompts.map((p) => p.aspect_ratio).filter((a): a is string => Boolean(a && a.trim()))));
+    return unique.length > 0 ? ["All", ...unique] : [];
+  }, [prompts]);
+
+  const hasDurations = useMemo(() => prompts.some((p) => typeof p.duration_seconds === "number" && p.duration_seconds > 0), [prompts]);
+
   const filtered = useMemo(() => {
     // 1. Filter by model, category, access, and search query
     let list = prompts.filter((p) => {
@@ -38,6 +55,15 @@ export default function Catalogue({ prompts }: CatalogueProps) {
       const matchCat = selectedCat === "All" || p.category.toLowerCase() === selectedCat.toLowerCase();
       const matchAccess =
         selectedAccess === "All" || (selectedAccess === "Free" ? p.is_free : !p.is_free);
+      const matchGenre =
+        selectedGenre === "All" || (p.genre || "").toLowerCase() === selectedGenre.toLowerCase();
+      const matchAspect =
+        selectedAspectRatio === "All" || (p.aspect_ratio || "").toLowerCase() === selectedAspectRatio.toLowerCase();
+      const matchDuration =
+        selectedDuration === "All" ||
+        (selectedDuration === "Short (≤10s)" && (p.duration_seconds || 0) > 0 && (p.duration_seconds || 0) <= 10) ||
+        (selectedDuration === "Medium (11–25s)" && (p.duration_seconds || 0) > 10 && (p.duration_seconds || 0) <= 25) ||
+        (selectedDuration === "Long (>25s)" && (p.duration_seconds || 0) > 25);
 
       const searchHaystack = (
         p.title +
@@ -52,7 +78,7 @@ export default function Catalogue({ prompts }: CatalogueProps) {
       ).toLowerCase();
 
       const matchQuery = !q.trim() || searchHaystack.includes(q.trim().toLowerCase());
-      return matchModel && matchCat && matchAccess && matchQuery;
+      return matchModel && matchCat && matchAccess && matchGenre && matchAspect && matchDuration && matchQuery;
     });
 
     // 2. Apply discovery mode: Recently Added vs Popular
@@ -79,7 +105,7 @@ export default function Catalogue({ prompts }: CatalogueProps) {
     }
 
     return list;
-  }, [prompts, q, selectedModel, selectedCat, selectedAccess, discoveryMode]);
+  }, [prompts, q, selectedModel, selectedCat, selectedAccess, selectedGenre, selectedAspectRatio, selectedDuration, discoveryMode]);
 
   const chipClass = (active: boolean) =>
     `rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 cursor-pointer shrink-0 min-h-[32px] inline-flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
@@ -93,7 +119,11 @@ export default function Catalogue({ prompts }: CatalogueProps) {
     setSelectedModel("All");
     setSelectedCat("All");
     setSelectedAccess("All");
+    setSelectedGenre("All");
+    setSelectedAspectRatio("All");
+    setSelectedDuration("All");
     setDiscoveryMode("recent");
+    setVisibleCount(24);
   };
 
   const hasActiveFilters =
@@ -101,6 +131,9 @@ export default function Catalogue({ prompts }: CatalogueProps) {
     selectedModel !== "All" ||
     selectedCat !== "All" ||
     selectedAccess !== "All" ||
+    selectedGenre !== "All" ||
+    selectedAspectRatio !== "All" ||
+    selectedDuration !== "All" ||
     discoveryMode !== "recent";
 
   return (
@@ -285,6 +318,42 @@ export default function Catalogue({ prompts }: CatalogueProps) {
           </button>
         </div>
 
+        {/* Optional Metadata Filters (Rendered only when real metadata exists) */}
+        {(genres.length > 0 || aspectRatios.length > 0 || hasDurations) && (
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-line/40">
+            {genres.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-mute">Genre:</span>
+                {genres.map((g) => (
+                  <button key={g} onClick={() => setSelectedGenre(g)} className={chipClass(selectedGenre === g)}>
+                    {g}
+                  </button>
+                ))}
+              </div>
+            )}
+            {aspectRatios.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-mute">Aspect:</span>
+                {aspectRatios.map((ar) => (
+                  <button key={ar} onClick={() => setSelectedAspectRatio(ar)} className={chipClass(selectedAspectRatio === ar)}>
+                    {ar}
+                  </button>
+                ))}
+              </div>
+            )}
+            {hasDurations && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-mute">Duration:</span>
+                {["All", "Short (≤10s)", "Medium (11–25s)", "Long (>25s)"].map((d) => (
+                  <button key={d} onClick={() => setSelectedDuration(d)} className={chipClass(selectedDuration === d)}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Unobtrusive Credits Info & Weekly Notice */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs text-mute">
           <CreditsInfoTooltip />
@@ -295,11 +364,24 @@ export default function Catalogue({ prompts }: CatalogueProps) {
 
       {/* Prompts Grid */}
       {filtered.length > 0 ? (
-        <div className="mt-8 grid gap-5 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((p) => (
-            <PromptCard key={p.slug} p={p} />
-          ))}
-        </div>
+        <>
+          <div className="mt-8 grid gap-5 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.slice(0, visibleCount).map((p) => (
+              <PromptCard key={p.slug} p={p} />
+            ))}
+          </div>
+          {filtered.length > visibleCount && (
+            <div className="mt-8 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 24)}
+                className="rounded-full border border-line bg-card px-6 py-2.5 text-xs font-semibold text-ink hover:border-accent hover:text-accent transition cursor-pointer"
+              >
+                Load More Animations ({filtered.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+        </>
       ) : discoveryMode === "popular" ? (
         /* Clean, honest empty state for Popular option */
         <div className="mt-10 rounded-2xl border border-line bg-card p-10 text-center shadow-2xs">

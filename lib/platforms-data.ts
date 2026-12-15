@@ -56,6 +56,43 @@ export interface AIPlatform {
 
 export const AI_PLATFORMS: AIPlatform[] = [
   {
+    id: "migoo-ai",
+    name: "Migoo AI",
+    url: "https://migoo.ai/",
+    category: "Multi-Model Aggregator",
+    shortDescription:
+      "AI video generation and storytelling platform integrating Alibaba's HappyWan long-form video model and Seedance workflows.",
+    whatYouCanDo:
+      "Generate continuous multi-shot animated scenes up to 45 seconds using HappyWan, with multimodal character/environment referencing and prompt-based video editing.",
+    logoSrc: "",
+    logoAlt: "Migoo AI logo",
+    fallbackInitials: "MG",
+    accessTiers: ["free", "paid"],
+    freeTierDetails:
+      "Offers introductory free generation access / welcome credits upon account sign-in; ongoing usage may require platform credits.",
+    paidTierDetails:
+      "Paid credit packs and subscription tiers unlock higher generation volume and priority processing.",
+    generationTypes: ["Text-to-Video", "Image-to-Video", "Reference-to-Video"],
+    models: [
+      {
+        name: "HappyWan",
+        status: "Confirmed on platform",
+        notes: "Supports up to 45 seconds of continuous multi-shot video generation with dialogue",
+        aliases: ["HappyWan", "Wan"],
+      },
+      {
+        name: "Seedance",
+        status: "Confirmed on platform",
+        notes: "Available for stylized and cinematic AI animation workflows",
+        aliases: ["Seedance"],
+      },
+    ],
+    modelAvailabilityNotes:
+      "Account sign-in required. Free generation access is subject to platform welcome credit limits and queue availability.",
+    verificationDate: "December 14, 2026",
+    officialDocumentationUrl: "https://migoo.ai/",
+  },
+  {
     id: "google-flow",
     name: "Google Flow",
     url: "https://labs.google/fx/tools/flow",

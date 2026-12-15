@@ -4,12 +4,29 @@ import Catalogue from "@/components/Catalogue";
 import FAQSection from "@/components/FAQSection";
 import WhatsAppSection from "@/components/WhatsAppSection";
 import HowToUseButton from "@/components/HowToUseButton";
+import PromptCard from "@/components/PromptCard";
 import { getPrompts } from "@/lib/data";
+import { getActiveSeasonalTheme } from "@/lib/seasonal";
 
 export const revalidate = 60;
 
 export default async function Home() {
-  const prompts = await getPrompts();
+  const [prompts, seasonalTheme] = await Promise.all([
+    getPrompts(),
+    getActiveSeasonalTheme(),
+  ]);
+
+  const seasonalPrompts = seasonalTheme
+    ? prompts.filter((p) => {
+        const tagSet = new Set((seasonalTheme.featured_tags || []).map((t) => t.toLowerCase()));
+        return (
+          p.is_seasonal_featured ||
+          (p.tags || []).some((t) => tagSet.has(t.toLowerCase())) ||
+          p.title.toLowerCase().includes("santa") ||
+          p.title.toLowerCase().includes("christmas")
+        );
+      })
+    : [];
 
   const animationCategories = [
     {
@@ -189,8 +206,96 @@ export default async function Home() {
 
   return (
     <main className="relative">
-      {/* 1. CINEMATIC HERO SECTION (Visual-First with Interactive Video Reel) */}
-      <HeroSpotlight prompts={prompts} />
+      {/* 1. CINEMATIC HERO SECTION (Visual-First with Interactive Video Reel & Seasonal Experience) */}
+      <HeroSpotlight prompts={prompts} seasonalTheme={seasonalTheme} />
+
+      {/* 1B. SEASONAL FEATURED ANIMATIONS (Only shown when seasonal theme is active & real matching prompts exist) */}
+      {seasonalTheme && seasonalPrompts.length > 0 && (
+        <section className="border-t border-amber-500/20 bg-gradient-to-b from-amber-500/5 via-transparent to-transparent py-10 sm:py-14">
+          <div className="mx-auto max-w-6xl px-4 sm:px-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-300">
+                  {seasonalTheme.name}
+                </span>
+                <h2 className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-ink">
+                  Featured Christmas Animations
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-mute">
+                  Festive comedy, action, and cinematic storytelling prompts ready to inspire your holiday creations.
+                </p>
+              </div>
+              <a
+                href="#browse"
+                className="text-xs font-semibold text-accent hover:underline shrink-0"
+              >
+                Browse all animations →
+              </a>
+            </div>
+            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {seasonalPrompts.slice(0, 4).map((p) => (
+                <PromptCard key={p.slug} p={p} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 1C. FOUR PILLARS OF SCENECUE */}
+      <section className="border-t border-line bg-subtle/20 py-10 sm:py-12">
+        <div className="mx-auto max-w-6xl px-4 sm:px-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <a
+              href="#browse"
+              className="group rounded-2xl border border-line bg-card/90 p-5 transition hover:border-accent/50 hover:-translate-y-0.5"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider text-accent">Explore Animations</span>
+              <h2 className="mt-1.5 font-serif text-lg font-semibold text-ink group-hover:text-accent transition">
+                Curated Video Prompts
+              </h2>
+              <p className="mt-1 text-xs text-mute leading-relaxed">
+                Discover inspiring animations and professionally crafted prompts with real video previews.
+              </p>
+            </a>
+            <Link
+              href="/agent-skills"
+              className="group rounded-2xl border border-line bg-card/90 p-5 transition hover:border-accent/50 hover:-translate-y-0.5"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-500">Agent Skills</span>
+              <h2 className="mt-1.5 font-serif text-lg font-semibold text-ink group-hover:text-accent transition">
+                AI Animation Directors
+              </h2>
+              <p className="mt-1 text-xs text-mute leading-relaxed">
+                Give your AI assistant professional animation direction, storytelling, and prompting skills.
+              </p>
+            </Link>
+            <Link
+              href="/assets"
+              className="group rounded-2xl border border-line bg-card/90 p-5 transition hover:border-accent/50 hover:-translate-y-0.5"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-500">Asset Store</span>
+              <h2 className="mt-1.5 font-serif text-lg font-semibold text-ink group-hover:text-accent transition">
+                Characters &amp; Worlds
+              </h2>
+              <p className="mt-1 text-xs text-mute leading-relaxed">
+                Unlock character reference sheets and cinematic backgrounds built for AI animation consistency.
+              </p>
+            </Link>
+            <Link
+              href="/ai-tools"
+              className="group rounded-2xl border border-line bg-card/90 p-5 transition hover:border-accent/50 hover:-translate-y-0.5"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-500">AI Tools</span>
+              <h2 className="mt-1.5 font-serif text-lg font-semibold text-ink group-hover:text-accent transition">
+                Curated AI Platforms
+              </h2>
+              <p className="mt-1 text-xs text-mute leading-relaxed">
+                Find carefully selected platforms to generate, voice, upscale, and edit your AI animations.
+              </p>
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* 2. SEARCH AND EXPLORE PROMPTS (Catalogue Component - Placed prominently near the top!) */}
       <Catalogue prompts={prompts} />

@@ -45,10 +45,10 @@ export default function MobileMenu() {
     setIsOpen(false);
   }, [pathname]);
 
-  // Auto-close menu if viewport expands to tablet/desktop (>= 640px)
+  // Auto-close menu if viewport expands to desktop (>= 1024px)
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 640 && isOpen) {
+      if (window.innerWidth >= 1024 && isOpen) {
         setIsOpen(false);
       }
     };
@@ -107,8 +107,38 @@ export default function MobileMenu() {
           onClick={closeMenu}
           className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
-          <span>Explore Prompts</span>
-          <span className="text-xs text-mute">↓</span>
+          <span>Explore Animations</span>
+          <span className="text-xs text-mute">→</span>
+        </Link>
+
+        <Link
+          href="/agent-skills"
+          onClick={closeMenu}
+          className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span className="flex items-center gap-2">
+            <span>Agent Skills</span>
+            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">Pro</span>
+          </span>
+          <span className="text-xs text-mute">→</span>
+        </Link>
+
+        <Link
+          href="/assets"
+          onClick={closeMenu}
+          className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span>Asset Store</span>
+          <span className="text-xs text-mute">→</span>
+        </Link>
+
+        <Link
+          href="/ai-tools"
+          onClick={closeMenu}
+          className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span>AI Tools</span>
+          <span className="text-xs text-mute">→</span>
         </Link>
 
         <Link
@@ -117,7 +147,7 @@ export default function MobileMenu() {
           className="flex items-center justify-between rounded-xl px-4 py-3 text-base font-medium text-ink hover:bg-card hover:text-accent border border-transparent hover:border-line transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <span className="flex items-center gap-2">
-            <span>Pricing & Credits</span>
+            <span>Pricing</span>
             <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">
               Pro
             </span>
@@ -267,7 +297,7 @@ export default function MobileMenu() {
   );
 
   return (
-    <div className="sm:hidden">
+    <div className="lg:hidden">
       {/* Hamburger / Close Button */}
       <button
         ref={toggleButtonRef}

@@ -15,6 +15,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 export type DashboardTab =
   | "overview"
   | "library"
+  | "skills"
+  | "assets"
   | "favorites"
   | "credits"
   | "membership"
@@ -54,6 +56,22 @@ function SidebarIcon({ id }: { id: DashboardTab | "library-link" }) {
         <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <polygon points="23 7 16 12 23 17 23 7" />
           <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+        </svg>
+      );
+    case "skills":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" />
+          <path d="M2 17l10 5 10-5" />
+          <path d="M2 12l10 5 10-5" />
+        </svg>
+      );
+    case "assets":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <polyline points="21 15 16 10 5 21" />
         </svg>
       );
     case "favorites":
@@ -163,11 +181,33 @@ export function CreatorDashboard({
   const [subActionLoading, setSubActionLoading] = useState(false);
   const [verifyingSub, setVerifyingSub] = useState(false);
 
+  // My Skills & My Assets
+  const [mySkills, setMySkills] = useState<any[]>([]);
+  const [myAssets, setMyAssets] = useState<any[]>([]);
+  const [downloadingItem, setDownloadingItem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setMySkills([]);
+      setMyAssets([]);
+      return;
+    }
+    fetch("/api/customer/library")
+      .then((r) => r.json())
+      .then((d) => {
+        setMySkills(d?.mySkills || []);
+        setMyAssets(d?.myAssets || []);
+      })
+      .catch(() => {});
+  }, [isAuthenticated]);
+
   useEffect(() => {
     const tabParam = searchParams.get("tab");
     if (
       tabParam === "overview" ||
       tabParam === "library" ||
+      tabParam === "skills" ||
+      tabParam === "assets" ||
       tabParam === "favorites" ||
       tabParam === "credits" ||
       tabParam === "membership" ||
@@ -416,6 +456,8 @@ export function CreatorDashboard({
   const navItems: { id: DashboardTab; label: string; badge?: string | number }[] = [
     { id: "overview", label: "Overview" },
     { id: "library", label: "My Library", badge: purchases.length },
+    { id: "skills", label: "My Skills", badge: mySkills.length },
+    { id: "assets", label: "My Assets", badge: myAssets.length },
     { id: "favorites", label: "Favourites", badge: savedPrompts.length },
     { id: "credits", label: "Credits", badge: wallet?.totalBalance ?? 0 },
     { id: "membership", label: "Membership", badge: hasActiveProAccess ? "Pro" : undefined },
@@ -870,6 +912,186 @@ export function CreatorDashboard({
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* MY SKILLS */}
+          {activeTab === "skills" && (
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-2xl font-semibold text-ink">My Skills</h2>
+                  <p className="text-xs text-mute">
+                    Purchased AI Agent Skills with permanent download access and version updates.
+                  </p>
+                </div>
+                <Link
+                  href="/agent-skills"
+                  className="rounded-full border border-line bg-card px-4 py-2 text-xs font-semibold text-ink hover:border-accent hover:text-accent transition self-start"
+                >
+                  Explore Agent Skills →
+                </Link>
+              </div>
+
+              {mySkills.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-line bg-card/70 p-8 text-center">
+                  <p className="font-serif text-lg font-semibold text-ink">No Agent Skills purchased yet</p>
+                  <p className="mt-1 text-xs text-mute">
+                    Equip your AI assistant with professional animation direction skills.
+                  </p>
+                  <Link
+                    href="/agent-skills"
+                    className="mt-4 inline-flex rounded-full bg-accent px-5 py-2 text-xs font-semibold text-white"
+                  >
+                    Browse Agent Skills
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {mySkills.map((row) => {
+                    const s = row.agent_skills;
+                    if (!s) return null;
+                    return (
+                      <div key={row.id} className="rounded-2xl border border-line bg-card p-5 flex flex-col justify-between space-y-4">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="rounded-full bg-accent/10 border border-accent/25 px-2.5 py-0.5 text-[10px] font-semibold text-accent">
+                              {s.file_format} • v{s.current_version}
+                            </span>
+                            <span className="text-[11px] text-mute">
+                              Purchased {formatLongDate(row.paid_at || row.granted_at || row.created_at)}
+                            </span>
+                          </div>
+                          <h3 className="mt-2.5 font-serif text-lg font-semibold text-ink">{s.name}</h3>
+                          {s.tagline && <p className="text-xs text-accent">{s.tagline}</p>}
+                          {s.usage_instructions && (
+                            <p className="mt-2 text-xs text-mute line-clamp-3 whitespace-pre-line">
+                              {s.usage_instructions}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 pt-2 border-t border-line/60">
+                          <button
+                            type="button"
+                            disabled={downloadingItem === s.id}
+                            onClick={async () => {
+                              setDownloadingItem(s.id);
+                              try {
+                                const res = await fetch(`/api/skills/download?skillId=${encodeURIComponent(s.id)}`);
+                                const d = await res.json();
+                                if (!res.ok) throw new Error(d.error || "Download failed");
+                                if (d.downloadUrl) window.location.href = d.downloadUrl;
+                              } catch (e: any) {
+                                showToast(e?.message || "Download failed", "error");
+                              } finally {
+                                setDownloadingItem(null);
+                              }
+                            }}
+                            className="flex-1 rounded-full bg-accent hover:bg-accent-hover px-4 py-2 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-60"
+                          >
+                            {downloadingItem === s.id ? "Preparing..." : "Download Skill"}
+                          </button>
+                          {s.status === "published" && (
+                            <Link
+                              href={`/agent-skills/${s.slug}`}
+                              className="rounded-full border border-line px-3.5 py-2 text-xs font-medium text-ink hover:border-accent"
+                            >
+                              Details
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* MY ASSETS */}
+          {activeTab === "assets" && (
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-2xl font-semibold text-ink">My Assets</h2>
+                  <p className="text-xs text-mute">
+                    Unlocked characters, backgrounds, and asset packs with secure original downloads.
+                  </p>
+                </div>
+                <Link
+                  href="/assets"
+                  className="rounded-full border border-line bg-card px-4 py-2 text-xs font-semibold text-ink hover:border-accent hover:text-accent transition self-start"
+                >
+                  Explore Asset Store →
+                </Link>
+              </div>
+
+              {myAssets.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-line bg-card/70 p-8 text-center">
+                  <p className="font-serif text-lg font-semibold text-ink">No creative assets unlocked yet</p>
+                  <p className="mt-1 text-xs text-mute">
+                    Explore characters and cinematic backgrounds in the SceneCue Asset Store.
+                  </p>
+                  <Link
+                    href="/assets"
+                    className="mt-4 inline-flex rounded-full bg-accent px-5 py-2 text-xs font-semibold text-white"
+                  >
+                    Browse Asset Store
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {myAssets.map((row) => {
+                    const a = row.creative_assets;
+                    if (!a) return null;
+                    return (
+                      <div key={row.id} className="rounded-2xl border border-line bg-card overflow-hidden flex flex-col justify-between">
+                        <div>
+                          <div className="aspect-[16/10] bg-subtle overflow-hidden">
+                            {a.cover_image_url ? (
+                              <img src={a.cover_image_url} alt={a.title} className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-xs text-mute">Asset</div>
+                            )}
+                          </div>
+                          <div className="p-4">
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-mute">
+                              <span className="capitalize font-semibold text-accent">{a.category}</span>
+                              <span>{formatLongDate(row.granted_at)}</span>
+                            </div>
+                            <h3 className="mt-1 font-serif text-base font-semibold text-ink">{a.title}</h3>
+                            <p className="mt-0.5 text-[11px] text-mute">
+                              {a.asset_type === "pack" ? `Pack • ${a.asset_count} files` : "Individual"} • {(a.file_formats || ["PNG"]).join(", ")}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="p-4 pt-0 flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={downloadingItem === a.id}
+                            onClick={async () => {
+                              setDownloadingItem(a.id);
+                              try {
+                                const res = await fetch(`/api/assets/download?assetId=${encodeURIComponent(a.id)}`);
+                                const d = await res.json();
+                                if (!res.ok) throw new Error(d.error || "Download failed");
+                                if (d.downloadUrl) window.location.href = d.downloadUrl;
+                              } catch (e: any) {
+                                showToast(e?.message || "Download failed", "error");
+                              } finally {
+                                setDownloadingItem(null);
+                              }
+                            }}
+                            className="flex-1 rounded-full bg-accent hover:bg-accent-hover px-4 py-2 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-60"
+                          >
+                            {downloadingItem === a.id ? "Preparing..." : "Secure Download"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

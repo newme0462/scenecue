@@ -1,16 +1,37 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import type { Prompt } from "@/lib/data";
+import { DEFAULT_BRAND_HERO, type SeasonalTheme } from "@/lib/seasonal";
 
 interface HeroSpotlightProps {
   prompts: Prompt[];
+  seasonalTheme?: SeasonalTheme | null;
 }
 
-export default function HeroSpotlight({ prompts }: HeroSpotlightProps) {
-  // Select top featured prompts for the interactive spotlight (prefer ones with videos)
-  const featured = prompts.slice(0, 4);
+export default function HeroSpotlight({ prompts, seasonalTheme = null }: HeroSpotlightProps) {
+  const isSeasonal = Boolean(seasonalTheme);
+
+  // Select top featured prompts for the interactive spotlight (prioritize seasonal picks when active)
+  const featured = useMemo(() => {
+    if (seasonalTheme && (seasonalTheme.featured_tags?.length || seasonalTheme.featured_categories?.length)) {
+      const tagSet = new Set((seasonalTheme.featured_tags || []).map((t) => t.toLowerCase()));
+      const seasonalMatches = prompts.filter(
+        (p) =>
+          p.is_seasonal_featured ||
+          (p.tags || []).some((t) => tagSet.has(t.toLowerCase())) ||
+          p.title.toLowerCase().includes("santa") ||
+          p.title.toLowerCase().includes("christmas")
+      );
+      if (seasonalMatches.length > 0) {
+        const rest = prompts.filter((p) => !seasonalMatches.includes(p));
+        return [...seasonalMatches, ...rest].slice(0, 4);
+      }
+    }
+    return prompts.slice(0, 4);
+  }, [prompts, seasonalTheme]);
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
@@ -50,15 +71,44 @@ export default function HeroSpotlight({ prompts }: HeroSpotlightProps) {
     }
   };
 
+  const eyebrow = seasonalTheme?.eyebrow || DEFAULT_BRAND_HERO.eyebrow;
+  const headline = seasonalTheme?.headline || DEFAULT_BRAND_HERO.headline;
+  const subtext = seasonalTheme?.subtext || DEFAULT_BRAND_HERO.subtext;
+  const primaryLabel = seasonalTheme?.primary_cta_label || DEFAULT_BRAND_HERO.primaryCtaLabel;
+  const primaryHref = seasonalTheme?.primary_cta_href || DEFAULT_BRAND_HERO.primaryCtaHref;
+  const secondaryLabel = seasonalTheme?.secondary_cta_label || DEFAULT_BRAND_HERO.secondaryCtaLabel;
+  const secondaryHref = seasonalTheme?.secondary_cta_href || DEFAULT_BRAND_HERO.secondaryCtaHref;
+
   return (
     <section className="relative overflow-hidden pt-8 pb-12 sm:pt-14 sm:pb-16 md:pt-18 md:pb-20">
-      {/* Ambient Radial Mesh Gradients (Cinematic Lighting) */}
+      {/* Optional Admin-Uploaded Seasonal Hero Backdrop */}
+      {seasonalTheme?.hero_image_url && (
+        <div
+          className="pointer-events-none absolute inset-0 opacity-15 dark:opacity-20"
+          aria-hidden="true"
+        >
+          <img
+            src={seasonalTheme.hero_image_url}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-canvas/60 via-canvas/85 to-canvas" />
+        </div>
+      )}
+
+      {/* Ambient Radial Mesh Gradients (Cinematic Lighting + Warm Golden Seasonal Highlights) */}
       <div
-        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-[480px] w-[900px] max-w-full rounded-full bg-gradient-to-b from-emerald-500/15 via-teal-500/8 to-transparent blur-3xl opacity-70 dark:opacity-60"
+        className={`pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-[480px] w-[900px] max-w-full rounded-full blur-3xl opacity-70 dark:opacity-60 ${
+          isSeasonal
+            ? "bg-gradient-to-b from-amber-400/20 via-emerald-500/12 to-transparent"
+            : "bg-gradient-to-b from-emerald-500/15 via-teal-500/8 to-transparent"
+        }`}
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute top-1/3 -right-20 h-72 w-72 rounded-full bg-cyan-500/10 blur-3xl dark:bg-cyan-500/15"
+        className={`pointer-events-none absolute top-1/3 -right-20 h-72 w-72 rounded-full blur-3xl ${
+          isSeasonal ? "bg-amber-400/15 dark:bg-amber-400/15" : "bg-cyan-500/10 dark:bg-cyan-500/15"
+        }`}
         aria-hidden="true"
       />
       <div
@@ -66,87 +116,99 @@ export default function HeroSpotlight({ prompts }: HeroSpotlightProps) {
         aria-hidden="true"
       />
 
+      {/* Subtle Seasonal Glowing Stars (Non-intrusive, pointer-events-none) */}
+      {isSeasonal && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <span className="absolute top-12 left-[12%] h-1.5 w-1.5 rounded-full bg-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.9)]" />
+          <span className="absolute top-24 right-[18%] h-2 w-2 rounded-full bg-amber-200/70 shadow-[0_0_14px_rgba(251,191,36,0.85)]" />
+          <span className="absolute bottom-20 left-[44%] h-1 w-1 rounded-full bg-amber-300/75 shadow-[0_0_10px_rgba(251,191,36,0.8)]" />
+        </div>
+      )}
+
       <div className="relative mx-auto max-w-6xl px-4 sm:px-5">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-8">
           
           {/* LEFT COLUMN: Headline, Positioning & CTAs */}
           <div className="lg:col-span-7 xl:col-span-7 text-left">
-            {/* Brand Positioning Badge */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-2xs backdrop-blur-xs">
+            {/* Brand Positioning / Seasonal Eyebrow Badge */}
+            <div
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold uppercase tracking-wider shadow-2xs backdrop-blur-xs ${
+                isSeasonal
+                  ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                <span
+                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    isSeasonal ? "bg-amber-400" : "bg-emerald-400"
+                  }`}
+                />
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    isSeasonal ? "bg-amber-500" : "bg-emerald-500"
+                  }`}
+                />
               </span>
-              <span>Curated AI Animation Prompt Library</span>
+              <span>{eyebrow}</span>
             </div>
 
             {/* Main Headline */}
-            <h1 className="mt-4 sm:mt-5 font-serif text-3.5xl sm:text-5xl md:text-6xl font-bold tracking-tight text-ink leading-[1.1] text-balance">
-              Watch the Scene.{" "}
-              <span className="block text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 dark:from-emerald-400 dark:via-teal-300 dark:to-cyan-400">
-                Get the Prompt.
-              </span>
+            <h1 className="mt-4 sm:mt-5 font-serif text-3.5xl sm:text-5xl md:text-6xl font-bold tracking-tight text-ink leading-[1.08] text-balance">
+              {headline}
             </h1>
 
             {/* Supporting Text */}
             <p className="mt-4 sm:mt-5 text-sm sm:text-base leading-relaxed text-mute md:text-lg max-w-xl text-pretty">
-              Discover premium AI animation prompts for cinematic, animated, and stylized scenes. Preview the
-              result, unlock the prompt, and create your own.
+              {subtext}
             </p>
 
-            {/* 3-Step Micro Workflow */}
-            <div className="mt-6 flex flex-wrap items-center gap-2 sm:gap-2.5 text-xs text-mute">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card/80 px-3 py-1 font-medium text-ink shadow-2xs">
-                <span className="text-emerald-500">1.</span> Watch Scene Preview
+            {/* Brand Tagline & Creative Hub Pillars */}
+            <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-mute">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card/80 px-3 py-1 font-semibold text-accent shadow-2xs">
+                {DEFAULT_BRAND_HERO.tagline}
               </span>
-              <span className="text-line hidden sm:inline">→</span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card/80 px-3 py-1 font-medium text-ink shadow-2xs">
-                <span className="text-emerald-500">2.</span> Unlock Prompt Directives
+                Prompts &amp; Scenes
               </span>
-              <span className="text-line hidden sm:inline">→</span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card/80 px-3 py-1 font-medium text-ink shadow-2xs">
-                <span className="text-emerald-500">3.</span> Create Your Own
+                Agent Skills
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card/80 px-3 py-1 font-medium text-ink shadow-2xs">
+                Characters &amp; Assets
               </span>
             </div>
 
             {/* Call to Action Buttons */}
             <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-3.5">
-              <a
-                href="#browse"
-                onClick={scrollToBrowse}
-                className="group inline-flex items-center justify-center gap-2 rounded-full bg-accent px-7 py-3.5 text-sm font-semibold text-white shadow-md shadow-accent/20 transition-all hover:bg-accent-hover hover:shadow-lg hover:shadow-accent/30 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none min-h-[46px]"
-              >
-                <span>Explore Prompts</span>
-                <span className="transition-transform group-hover:translate-y-0.5">↓</span>
-              </a>
-
-              <a
-                href="#browse"
-                onClick={scrollToBrowse}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-line bg-card/90 px-6 py-3.5 text-sm font-semibold text-ink shadow-2xs transition hover:border-accent hover:text-accent hover:bg-subtle/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none min-h-[46px]"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="text-accent"
+              {primaryHref.startsWith("/#") || primaryHref.startsWith("#") ? (
+                <a
+                  href={primaryHref}
+                  onClick={scrollToBrowse}
+                  className={`group inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none min-h-[46px] ${
+                    isSeasonal
+                      ? "bg-gradient-to-r from-emerald-600 to-amber-600 hover:from-emerald-500 hover:to-amber-500 shadow-amber-500/20"
+                      : "bg-accent hover:bg-accent-hover shadow-accent/20 hover:shadow-lg hover:shadow-accent/30"
+                  }`}
                 >
-                  <polygon points="6 3 20 12 6 21 6 3" />
-                </svg>
-                <span>Watch Previews</span>
-              </a>
+                  <span>{primaryLabel}</span>
+                  <span className="transition-transform group-hover:translate-y-0.5">↓</span>
+                </a>
+              ) : (
+                <Link
+                  href={primaryHref}
+                  className="group inline-flex items-center justify-center gap-2 rounded-full bg-accent px-7 py-3.5 text-sm font-semibold text-white shadow-md shadow-accent/20 transition-all hover:bg-accent-hover hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none min-h-[46px]"
+                >
+                  <span>{primaryLabel}</span>
+                  <span>→</span>
+                </Link>
+              )}
 
               <Link
-                href="/my-purchases"
-                className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-3.5 text-xs font-medium text-mute hover:text-ink transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                href={secondaryHref}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-line bg-card/90 px-6 py-3.5 text-sm font-semibold text-ink shadow-2xs transition hover:border-accent hover:text-accent hover:bg-subtle/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none min-h-[46px]"
               >
-                <span>My Purchases</span>
+                <span>{secondaryLabel}</span>
                 <span>→</span>
               </Link>
             </div>
@@ -155,11 +217,11 @@ export default function HeroSpotlight({ prompts }: HeroSpotlightProps) {
             <div className="mt-8 sm:mt-10 grid grid-cols-3 gap-3 border-t border-line/70 pt-6">
               <div>
                 <p className="font-serif text-lg sm:text-xl font-bold text-ink">100% Verified</p>
-                <p className="mt-0.5 text-[11px] text-mute">Real video demonstration</p>
+                <p className="mt-0.5 text-[11px] text-mute">Real video demonstrations</p>
               </div>
               <div>
-                <p className="font-serif text-lg sm:text-xl font-bold text-ink">Multi-Model</p>
-                <p className="mt-0.5 text-[11px] text-mute">Seedance, Kling, Veo & more</p>
+                <p className="font-serif text-lg sm:text-xl font-bold text-ink">4 Creative Pillars</p>
+                <p className="mt-0.5 text-[11px] text-mute">Prompts, Skills, Assets &amp; Tools</p>
               </div>
               <div>
                 <p className="font-serif text-lg sm:text-xl font-bold text-ink">Permanent</p>
